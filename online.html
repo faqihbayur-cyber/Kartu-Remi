@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi · Poker Online</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<link rel="stylesheet" href="online.css">
+<script src="lock.js"></script>
+<script src="tienlen.js"></script>
+</head>
+<body>
+<div class="top">
+  <div class="ttl"><h1 class="neon-text">POKER</h1><div id="sub">Memuat...</div></div>
+  <button id="btnLobby" class="hdr-btn">Lobi</button>
+  <button id="btnLeave" class="hdr-btn exit">Keluar</button>
+</div>
+<div id="status" class="status"></div>
+
+<div class="stage">
+  <div class="felt"></div>
+  <div id="seats"></div>
+  <div id="center" class="center"></div>
+  <div id="meNote" class="me-note"></div>
+</div>
+
+<div id="hand" class="hand"></div>
+
+<div class="bar">
+  <button id="btnPass" class="btn btn-ghost" disabled>Lewat</button>
+  <button id="btnPlay" class="btn btn-primary" disabled>Buang</button>
+</div>
+
+<div id="devConsoleMount"></div>
+<script src="devconsole.js"></script>
+<script type="module" src="online.js"></script>
+</body>
+</html>

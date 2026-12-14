@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi · Room</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<script src="lock.js"></script>
+<style>
+  .app { max-width: 520px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(100px + env(safe-area-inset-bottom, 0px)); position: relative; }
+
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .back { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(16,19,42,.8); color: var(--text); font-size: 20px; cursor: pointer; }
+  .head .t { flex: 1; min-width: 0; }
+  .head .rn { font-family: var(--font-head); font-size: 16px; letter-spacing: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head .rs { color: var(--muted); font-size: 14px; letter-spacing: 1px; }
+
+  .codebox { padding: 20px 16px; text-align: center; margin-bottom: 18px; }
+  .codebox .lb { color: var(--muted); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; }
+  .code { font-family: var(--font-head); font-weight: 900; font-size: 40px; letter-spacing: 12px; padding-left: 12px; margin: 6px 0 14px; }
+  .codebox .row { display: flex; gap: 10px; }
+
+  .sec { display: flex; justify-content: space-between; margin: 4px 2px 10px; color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slot { padding: 16px 10px; text-align: center; border-radius: 16px; min-height: 142px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .slot.empty { border: 1px dashed var(--line); background: transparent; color: var(--muted); box-shadow: none; }
+  .slot .av { font-size: 38px; width: 62px; height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 16px; border: 1px solid var(--line); background: rgba(5,6,15,.6); }
+  .slot.me { border-color: var(--cyan); box-shadow: 0 0 22px rgba(25,242,255,.3); }
+  .slot .nm { font-weight: 600; font-size: 18px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 6px; }
+  .tag { font-family: var(--font-head); font-size: 10px; letter-spacing: 2px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.ready { color: #04050c; background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 12px rgba(25,242,255,.6); }
+  .tag.host { color: #04050c; background: var(--magenta); border-color: var(--magenta); box-shadow: 0 0 12px rgba(255,43,214,.6); }
+
+  .hint { text-align: center; color: var(--muted); font-size: 15px; margin-top: 16px; min-height: 22px; }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, transparent, var(--bg) 40%); }
+  .bar .in { max-width: 520px; margin: 0 auto; display: flex; gap: 10px; }
+  .bar .btn.leave { width: 130px; flex-shrink: 0; }
+
+  .toast { position: fixed; left: 50%; top: calc(18px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: 90%; padding: 12px 18px; border-radius: 12px; background: #12153a; border: 1px solid var(--cyan); box-shadow: 0 0 24px rgba(25,242,255,.35); font-size: 16px; z-index: 80; text-align: center; }
+  .toast.err { border-color: var(--danger); box-shadow: 0 0 24px rgba(255,77,109,.35); }
+  .center { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  .spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: currentColor; border-radius: 50%; animation: r .7s linear infinite; }
+  .spin.big { width: 34px; height: 34px; border-width: 3px; color: var(--cyan); }
+  @keyframes r { to { transform: rotate(360deg); } }
+
+</style>
+</head>
+<body>
+<div id="loading" class="app center">
+  <div class="spin big"></div>
+  <div id="loadTxt" style="color:var(--muted)">Masuk room...</div>
+  <div id="loadActs" class="hidden" style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px"></div>
+</div>
+
+<div id="app" class="app hidden">
+  <div class="head">
+    <button id="btnBack" class="back" title="Ke lobi">←</button>
+    <div class="t"><div id="rName" class="rn"></div><div id="rSub" class="rs"></div></div>
+  </div>
+
+  <div class="card codebox">
+    <div class="lb">Kode Room</div>
+    <div id="code" class="code neon-text"></div>
+    <div class="row">
+      <button id="btnCopy" class="btn btn-ghost">Salin Kode</button>
+      <button id="btnInvite" class="btn btn-ghost">Bagikan Link</button>
+    </div>
+  </div>
+
+  <div class="sec"><span>Pemain</span><span id="cnt"></span></div>
+  <div id="slots" class="slots"></div>
+  <div id="hint" class="hint"></div>
+</div>
+
+<div id="bar" class="bar hidden">
+  <div class="in">
+    <button id="btnLeave" class="btn btn-ghost leave">Keluar</button>
+    <button id="btnMain" class="btn btn-primary"></button>
+  </div>
+</div>
+
+
+<script type="module">
+import { auth, db, functions } from "./firebase-config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const call = (name) => httpsCallable(functions, name);
+
+const CODE = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
+let uid = null, room = null, busy = false, unsub = null, leaving = false;
+
+if (CODE.length !== 5) location.replace("lobby.html");
+
+let tt;
+function toast(msg, isErr) {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div");
+  t.className = "toast" + (isErr ? " err" : "");
+  t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(tt);
+  tt = setTimeout(() => t.remove(), 3000);
+}
+
+function failScreen(msg, roomId) {
+  $("loading").querySelector(".spin").classList.add("hidden");
+  $("loadTxt").textContent = msg;
+  const box = $("loadActs");
+  box.classList.remove("hidden");
+  box.innerHTML = "";
+  if (roomId) {
+    const a = document.createElement("button");
+    a.className = "btn btn-primary"; a.textContent = "Buka room " + roomId;
+    a.onclick = () => (location.href = "room.html?room=" + roomId);
+    box.appendChild(a);
+  }
+  const b = document.createElement("button");
+  b.className = "btn btn-ghost"; b.textContent = "Ke Lobi";
+  b.onclick = () => (location.href = "lobby.html");
+  box.appendChild(b);
+}
+
+// ---------- start ----------
+onAuthStateChanged(auth, async (user) => {
+  if (!user) return location.replace("login.html");
+  uid = user.uid;
+  try {
+    // idempotent: kalau sudah di dalam langsung sukses; kalau datang dari link invite, otomatis gabung
+    await call("joinRoom")({ code: CODE });
+  } catch (e) {
+    console.error("[join]", e.code, e.message, e);
+    const rid = e.details?.roomId;
+    return failScreen(e.message || "Gagal masuk room.", rid);
+  }
+  listen();
+});
+
+function listen() {
+  unsub?.();
+  unsub = onSnapshot(doc(db, "rooms", CODE), (snap) => {
+    if (leaving) return;
+    if (!snap.exists()) { toast("Room sudah ditutup."); return setTimeout(() => location.replace("lobby.html"), 900); }
+    room = snap.data();
+    if (!room.playerUids.includes(uid)) { toast("Kamu tidak ada di room ini."); return setTimeout(() => location.replace("lobby.html"), 900); }
+    // game sudah dibagi → pindah ke meja
+    if (room.status === "playing" && room.state) return location.replace((room.game === "remi" ? "remi.html" : "table.html") + "?room=" + CODE);
+    $("loading").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("bar").classList.remove("hidden");
+    render();
+  }, (e) => {
+    console.error("[room]", e.code, e);
+    failScreen("Gagal memuat room.");
+  });
+}
+
+// ---------- render ----------
+function render() {
+  const r = room;
+  const isHost = r.hostUid === uid;
+  const me = r.players.find((p) => p.uid === uid);
+  const others = r.players.filter((p) => p.uid !== r.hostUid);
+  const allReady = others.every((p) => p.ready);
+  const enough = r.players.length >= r.minPlayers;
+
+  $("rName").textContent = r.name;
+  $("rSub").textContent = (r.isPublic ? "Publik" : "Privat") + " · Maks " + r.maxPlayers + " pemain";
+  $("code").textContent = r.code;
+  $("cnt").textContent = r.players.length + "/" + r.maxPlayers;
+
+  let html = "";
+  for (let i = 0; i < r.maxPlayers; i++) {
+    const p = r.players[i];
+    if (!p) { html += `<div class="card slot empty"><div style="font-size:26px">＋</div><div>Menunggu...</div></div>`; continue; }
+    const host = p.uid === r.hostUid;
+    html += `<div class="card slot ${p.uid === uid ? "me" : ""}">
+      <div class="av">${esc(p.avatar || "♠")}</div>
+      <div class="nm">${esc(p.name)}${p.uid === uid ? " (kamu)" : ""}</div>
+      ${host ? '<span class="tag host">HOST</span>' : `<span class="tag ${p.ready ? "ready" : ""}">${p.ready ? "SIAP" : "BELUM"}</span>`}
+    </div>`;
+  }
+  $("slots").innerHTML = html;
+
+  const btn = $("btnMain");
+  if (isHost) {
+    btn.textContent = "Mulai Game";
+    btn.disabled = busy || !(enough && allReady);
+    $("hint").textContent = !enough ? "Minimal " + r.minPlayers + " pemain untuk mulai."
+      : !allReady ? "Menunggu pemain lain siap..." : "Semua siap. Gas mulai!";
+  } else {
+    btn.textContent = me?.ready ? "Batal Siap" : "Siap";
+    btn.disabled = busy;
+    $("hint").textContent = "Menunggu host memulai game.";
+  }
+}
+
+// ---------- aksi ----------
+async function act(name, data, btn) {
+  if (busy) return false;
+  busy = true;
+  const old = btn.textContent;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    await call(name)(data);
+    return true;
+  } catch (e) {
+    console.error("[" + name + "]", e.code, e.message, e);
+    toast(e.message || "Terjadi kesalahan.", true);
+    return false;
+  } finally {
+    busy = false;
+    btn.textContent = old;
+    if (room) render();
+  }
+}
+
+$("btnMain").onclick = async () => {
+  if (!room) return;
+  if (room.hostUid === uid) await act(room.game === "remi" ? "remiStart" : "startGame", { roomId: CODE }, $("btnMain"));
+  else {
+    const me = room.players.find((p) => p.uid === uid);
+    await act("setReady", { roomId: CODE, ready: !me?.ready }, $("btnMain"));
+  }
+};
+
+$("btnLeave").onclick = async () => {
+  leaving = true;
+  const ok = await act("leaveRoom", {}, $("btnLeave"));
+  if (ok) location.replace("lobby.html");
+  else leaving = false;
+};
+
+$("btnBack").onclick = () => (location.href = "lobby.html"); // balik lobi tanpa keluar room
+
+$("btnCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(CODE); toast("Kode disalin: " + CODE); }
+  catch { toast("Kode: " + CODE); }
+};
+
+$("btnInvite").onclick = async () => {
+  const link = new URL("room.html?room=" + CODE, location.href).href;
+  if (navigator.share) {
+    try { await navigator.share({ title: "Main Remi", text: "Gabung meja Remi gua! Kode: " + CODE, url: link }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(link); toast("Link disalin"); } catch { toast(link); }
+};
+</script>
+</body>
+</html>

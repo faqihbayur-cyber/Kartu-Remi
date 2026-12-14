@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi · Lobi</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<script src="lock.js"></script>
+<style>
+  .app { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(90px + env(safe-area-inset-bottom, 0px)); position: relative; }
+
+  .top { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 16px; }
+  .top .av { font-size: 30px; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 12px; background: rgba(5,6,15,.6); }
+  .top .info { flex: 1; min-width: 0; }
+  .top .nm { font-family: var(--font-head); font-size: 15px; letter-spacing: 1.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .sub { color: var(--muted); font-size: 13px; letter-spacing: 1px; }
+  .btn-sm { width: auto; padding: 10px 14px; font-size: 11px; }
+
+  .brand { display: flex; align-items: center; gap: 10px; margin: 4px 2px 14px; }
+  .brand img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(25,242,255,.5)); }
+  .brand h1 { font-family: var(--font-head); font-size: 22px; letter-spacing: 5px; font-weight: 900; }
+
+  .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
+  .join { display: flex; gap: 10px; }
+  .join .input { text-transform: uppercase; letter-spacing: 6px; text-align: center; font-family: var(--font-head); font-size: 16px; }
+  .join .btn { width: 120px; flex-shrink: 0; }
+
+  .banner { padding: 14px; margin-bottom: 14px; border-color: rgba(255,43,214,.45); box-shadow: 0 0 22px rgba(255,43,214,.2); }
+  .banner .t { font-size: 15px; margin-bottom: 10px; }
+  .banner .t b { font-family: var(--font-head); color: var(--cyan); letter-spacing: 3px; }
+  .banner .row { display: flex; gap: 10px; }
+
+  .sec { display: flex; align-items: center; justify-content: space-between; margin: 20px 2px 10px; color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+  .live { display: inline-flex; align-items: center; gap: 6px; }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+
+  .rooms { display: flex; flex-direction: column; gap: 10px; }
+  .room { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; cursor: pointer; transition: .15s; }
+  .room:active { transform: scale(.985); }
+  .room:hover { border-color: var(--cyan); box-shadow: 0 0 18px rgba(25,242,255,.25); }
+  .room .rav { font-size: 26px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--line); background: rgba(5,6,15,.6); }
+  .room .mid { flex: 1; min-width: 0; }
+  .room .rn { font-weight: 600; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room .rs { color: var(--muted); font-size: 14px; letter-spacing: 1px; }
+  .room .cap { font-family: var(--font-head); font-size: 14px; color: var(--cyan); text-shadow: 0 0 10px rgba(25,242,255,.6); }
+  .room.full { opacity: .5; }
+  .room.full .cap { color: var(--danger); text-shadow: none; }
+  .empty { text-align: center; color: var(--muted); padding: 34px 10px; border: 1px dashed var(--line); border-radius: 14px; }
+
+  /* modal */
+  .overlay { position: fixed; inset: 0; background: rgba(2,3,10,.75); backdrop-filter: blur(4px); display: flex; align-items: flex-end; justify-content: center; z-index: 50; padding: 16px; }
+  .sheet { width: 100%; max-width: 480px; padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
+  .sheet h2 { font-family: var(--font-head); font-size: 16px; letter-spacing: 3px; margin-bottom: 4px; }
+  .label { color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: -4px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg button { padding: 12px 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(5,6,15,.6); color: var(--text); font-family: var(--font-head); font-size: 14px; cursor: pointer; }
+  .seg button.on { border-color: var(--cyan); box-shadow: 0 0 16px rgba(25,242,255,.45); color: var(--cyan); }
+  .seg.two { grid-template-columns: repeat(2, 1fr); }
+  .seg button small { display: block; font-size: 10px; letter-spacing: 1px; color: var(--muted); margin-top: 2px; }
+  .seg button.soon { opacity: .45; border-style: dashed; }
+  .opts { display: flex; flex-direction: column; gap: 12px; }
+  .badge { display: inline-block; padding: 0 7px; margin: 0 2px; border: 1px solid var(--line); border-radius: 99px; font-size: 11px; letter-spacing: 1px; color: var(--cyan); }
+  .toggle { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(5,6,15,.6); cursor: pointer; }
+  .sw { width: 44px; height: 24px; border-radius: 99px; background: #23274a; position: relative; transition: .2s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+  .sw.on { background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+  .sw.on::after { left: 23px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: 90%; padding: 12px 18px; border-radius: 12px; background: #12153a; border: 1px solid var(--cyan); box-shadow: 0 0 24px rgba(25,242,255,.35); font-size: 16px; z-index: 80; text-align: center; }
+  .toast.err { border-color: var(--danger); box-shadow: 0 0 24px rgba(255,77,109,.35); }
+
+  .spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: currentColor; border-radius: 50%; animation: r .7s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+
+  /* tombol dev console */
+  .dev-console-btn { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 42px; height: 42px; padding: 9px; border-radius: 12px; border: 1px solid var(--line); background: rgba(16,19,42,.9); color: var(--cyan); z-index: 60; cursor: pointer; }
+  .dev-console-btn svg { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="brand">
+    <img src="logo.png" alt="" onerror="this.style.display='none'">
+    <h1 class="neon-text">REMI</h1>
+  </div>
+
+  <div class="card top">
+    <div id="uAv" class="av">…</div>
+    <div class="info">
+      <div id="uNm" class="nm">Memuat...</div>
+      <div id="uSub" class="sub"></div>
+    </div>
+    <button id="btnOut" class="btn btn-ghost btn-sm">Keluar</button>
+  </div>
+
+  <!-- room aktif user -->
+  <div id="banner" class="card banner hidden">
+    <div class="t">Kamu masih ada di room <b id="bCode"></b></div>
+    <div class="row">
+      <button id="bOpen" class="btn btn-primary">Buka</button>
+      <button id="bLeave" class="btn btn-ghost">Keluar Room</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="btnCreate" class="btn btn-primary">+ Buat Room</button>
+    <div class="join">
+      <input id="inpCode" class="input" maxlength="5" placeholder="KODE" autocomplete="off" autocapitalize="characters">
+      <button id="btnJoin" class="btn btn-ghost">Gabung</button>
+    </div>
+  </div>
+
+  <div class="sec"><span>Room Publik</span><span class="live">Live</span></div>
+  <div id="rooms" class="rooms"></div>
+</div>
+
+<!-- modal buat room -->
+<div id="modal" class="overlay hidden">
+  <div class="card sheet">
+    <h2 class="neon-text">BUAT ROOM</h2>
+    <div class="label">Game</div>
+    <div id="gameSeg" class="seg two">
+      <button data-g="poker" class="on">Poker</button>
+      <button data-g="remi">Remi</button>
+    </div>
+    <div class="label">Lawan</div>
+    <div id="vsSeg" class="seg two">
+      <button data-v="online" class="on">Teman (online)</button>
+      <button data-v="cpu">Komputer</button>
+    </div>
+    <div id="onlineOpts" class="opts">
+      <div class="label">Nama room (opsional)</div>
+      <input id="rName" class="input" maxlength="20" placeholder="Meja seru" autocomplete="off">
+      <div class="label">Maksimal pemain</div>
+      <div id="seg" class="seg">
+        <button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="on">4</button>
+      </div>
+      <div id="tgl" class="toggle"><span>Room publik</span><div id="sw" class="sw on"></div></div>
+    </div>
+    <div id="cpuOpts" class="opts hidden">
+      <div class="label">Jumlah pemain (termasuk kamu)</div>
+      <div id="cpuSeg" class="seg">
+        <button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="on">4</button>
+      </div>
+    </div>
+    <button id="rCreate" class="btn btn-primary" style="margin-top:6px">Buat</button>
+    <button id="rCancel" class="btn btn-ghost">Batal</button>
+  </div>
+</div>
+
+<div id="devConsoleMount"></div>
+<script src="devconsole.js"></script>
+
+<script type="module">
+import { auth, db, functions } from "./firebase-config.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { doc, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+
+const $ = (id) => document.getElementById(id);
+const ROOM_PAGE = "room.html"; // halaman room tunggu (menyusul)
+const fn = (name) => httpsCallable(functions, name);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let me = null;
+let myRoomId = null;
+let busy = false;
+
+// ---------- toast ----------
+let tt;
+function toast(msg, isErr) {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div");
+  t.className = "toast" + (isErr ? " err" : "");
+  t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(tt);
+  tt = setTimeout(() => t.remove(), 3200);
+}
+
+// panggil function dengan penanganan error seragam
+async function call(name, data, btn, label) {
+  if (busy) return null;
+  busy = true;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+  try {
+    const res = await fn(name)(data || {});
+    return res.data;
+  } catch (e) {
+    console.error("[" + name + "]", e.code, e.message, e);
+    toast(e.message || "Terjadi kesalahan.", true);
+    return null;
+  } finally {
+    busy = false;
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+function enterRoom(id) {
+  console.log("[lobi] masuk room", id);
+  location.href = ROOM_PAGE + "?room=" + encodeURIComponent(id);
+}
+
+// ---------- auth + profil ----------
+let unsubUser = null, unsubRooms = null;
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) return location.replace("login.html");
+  me = user;
+
+  unsubUser?.();
+  unsubUser = onSnapshot(doc(db, "users", user.uid), (snap) => {
+    if (!snap.exists() || !snap.data().name) return location.replace("login.html");
+    const p = snap.data();
+    $("uAv").textContent = p.avatar || "♠";
+    $("uNm").textContent = p.name;
+    $("uSub").textContent = user.isAnonymous ? "Tamu" : (user.email || "Google");
+    myRoomId = p.roomId || null;
+    $("banner").classList.toggle("hidden", !myRoomId);
+    if (myRoomId) $("bCode").textContent = myRoomId;
+  }, (e) => { console.error("[user]", e.code, e); toast("Gagal memuat profil.", true); });
+
+  unsubRooms?.();
+  const q = query(collection(db, "rooms"), where("isPublic", "==", true), where("status", "==", "waiting"));
+  unsubRooms = onSnapshot(q, (snap) => {
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    renderRooms(list);
+  }, (e) => {
+    console.error("[rooms]", e.code, e);
+    $("rooms").innerHTML = '<div class="empty">Gagal memuat room.</div>';
+  });
+});
+
+function renderRooms(list) {
+  const box = $("rooms");
+  if (!list.length) { box.innerHTML = '<div class="empty">Belum ada room publik.<br>Buat yang pertama!</div>'; return; }
+  box.innerHTML = list.map((r) => {
+    const full = r.players.length >= r.maxPlayers;
+    const host = r.players.find((p) => p.uid === r.hostUid) || r.players[0];
+    return `<div class="card room ${full ? "full" : ""}" data-id="${esc(r.id)}">
+      <div class="rav">${esc(host?.avatar || "♠")}</div>
+      <div class="mid"><div class="rn">${esc(r.name)}</div><div class="rs">${esc(r.id)} · <span class="badge">${r.game === "remi" ? "REMI" : "POKER"}</span> Host ${esc(host?.name || "-")}</div></div>
+      <div class="cap">${r.players.length}/${r.maxPlayers}</div>
+    </div>`;
+  }).join("");
+}
+
+$("rooms").addEventListener("click", async (e) => {
+  const el = e.target.closest(".room");
+  if (!el || el.classList.contains("full")) return;
+  await join(el.dataset.id);
+});
+
+// ---------- aksi ----------
+async function join(code) {
+  const r = await call("joinRoom", { code });
+  if (r) enterRoom(r.roomId);
+}
+
+$("btnJoin").onclick = async () => {
+  const code = $("inpCode").value.trim().toUpperCase();
+  if (code.length !== 5) return toast("Kode room harus 5 karakter.", true);
+  await join(code);
+};
+$("inpCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnJoin").click(); });
+$("inpCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+
+// modal buat room
+let maxP = 4, isPub = true;
+$("btnCreate").onclick = () => $("modal").classList.remove("hidden");
+$("rCancel").onclick = () => $("modal").classList.add("hidden");
+$("modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("modal").classList.add("hidden"); });
+$("seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  maxP = +b.dataset.n;
+  document.querySelectorAll("#seg button").forEach((x) => x.classList.toggle("on", x === b));
+});
+$("tgl").onclick = () => { isPub = !isPub; $("sw").classList.toggle("on", isPub); };
+
+let game = "poker", vs = "online", cpuN = 4;
+function setVs(v) {
+  vs = v;
+  document.querySelectorAll("#vsSeg button").forEach((x) => x.classList.toggle("on", x.dataset.v === v));
+  $("onlineOpts").classList.toggle("hidden", v === "cpu");
+  $("cpuOpts").classList.toggle("hidden", v !== "cpu");
+  $("rCreate").textContent = v === "cpu" ? "Mulai" : "Buat";
+}
+function setCpuN(n) {
+  cpuN = n;
+  document.querySelectorAll("#cpuSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.n === n));
+}
+$("gameSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  game = b.dataset.g;
+  document.querySelectorAll("#gameSeg button").forEach((x) => x.classList.toggle("on", x === b));
+  // Remi: 3 atau 4 pemain, baru bisa lawan komputer (online belum dibuat)
+  const rm = game === "remi";
+  $("cpuSeg").querySelector('[data-n="2"]').classList.toggle("hidden", rm);
+  $("cpuSeg").classList.toggle("two", rm);
+  if (rm && cpuN < 3) setCpuN(3);
+  $("seg").querySelector('[data-n="2"]').classList.toggle("hidden", rm);
+  $("seg").classList.toggle("two", rm);
+  if (rm && maxP < 3) { maxP = 3; document.querySelectorAll("#seg button").forEach((x) => x.classList.toggle("on", +x.dataset.n === 3)); }
+});
+$("vsSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  setVs(b.dataset.v);
+});
+$("cpuSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  setCpuN(+b.dataset.n);
+});
+
+$("rCreate").onclick = async () => {
+  if (vs === "cpu") return (location.href = game === "remi" ? `remi.html?n=${cpuN}` : `table.html?mode=cpu&game=${game}&n=${cpuN}`);
+  const r = await call("createRoom", { name: $("rName").value, maxPlayers: maxP, isPublic: isPub, game }, $("rCreate"), "Buat");
+  if (r) enterRoom(r.roomId);
+};
+
+// banner room aktif
+$("bOpen").onclick = () => myRoomId && enterRoom(myRoomId);
+$("bLeave").onclick = async () => {
+  const r = await call("leaveRoom", {}, $("bLeave"), "Keluar Room");
+  if (r) toast("Kamu keluar dari room.");
+};
+
+$("btnOut").onclick = async () => {
+  await signOut(auth);
+  location.replace("login.html");
+};
+</script>
+</body>
+</html>

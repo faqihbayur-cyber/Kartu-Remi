@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<script src="lock.js"></script>
+<style>
+  .wrap {
+    min-height: 100%; display: flex; align-items: center; justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    position: relative;
+  }
+  .box { width: 100%; max-width: 400px; padding: 34px 26px 28px; text-align: center; }
+  .logo { width: 72px; height: 72px; object-fit: contain; margin-bottom: 8px; filter: drop-shadow(0 0 16px rgba(25,242,255,.5)); }
+  h1 { font-family: var(--font-head); font-weight: 900; font-size: 30px; letter-spacing: 6px; padding-left: 6px; }
+  .me { margin: 26px 0; padding: 18px; border-radius: 14px; border: 1px solid var(--line); background: rgba(5,6,15,.5); }
+  .av { font-size: 44px; line-height: 1; }
+  .nm { font-family: var(--font-head); font-size: 18px; margin-top: 10px; letter-spacing: 2px; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; letter-spacing: 1px; }
+  .note { color: var(--muted); font-size: 15px; margin-bottom: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="card box">
+    <img class="logo" src="logo.png" alt="" onerror="this.style.display='none'">
+    <h1 class="neon-text">REMI</h1>
+    <div class="me">
+      <div id="av" class="av">…</div>
+      <div id="nm" class="nm">Memuat...</div>
+      <div id="sub" class="sub"></div>
+    </div>
+    <p class="note">Lobi menyusul. Halaman ini baru buat tes login.</p>
+    <button id="btnOut" class="btn btn-ghost">Keluar</button>
+  </main>
+</div>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) return location.replace("login.html");
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (!snap.exists() || !snap.data().name) return location.replace("login.html");
+    const p = snap.data();
+    $("av").textContent = p.avatar || "♠";
+    $("nm").textContent = p.name;
+    $("sub").textContent = user.isAnonymous ? "Tamu" : (user.email || "Google");
+  } catch (e) {
+    $("nm").textContent = "Gagal memuat profil";
+  }
+});
+
+$("btnOut").onclick = async () => {
+  await signOut(auth);
+  location.replace("login.html");
+};
+</script>
+  <div id="devConsoleMount"></div>
+  <script src="devconsole.js"></script>
+</body>
+</html>

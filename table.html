@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi · Poker (UI Demo)</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<link rel="preload" as="image" href="logo.png">
+<script src="lock.js"></script>
+<script src="tienlen.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; touch-action: pan-x pan-y; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+
+  /* ---------- header ---------- */
+  .top { display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 4px; position: relative; z-index: 5; }
+  .hdr-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: rgba(16,19,42,.85); color: var(--text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; }
+  .hdr-btn svg { width: 20px; height: 20px; }
+  #btnPlayers { touch-action: none; }
+  #btnPlayers.hold { border-color: var(--cyan); color: var(--cyan); }
+  #btnExit { color: var(--danger); border-color: rgba(255,77,109,.5); }
+  .ttl { flex: 1; min-width: 0; }
+  .ttl h1 { font-family: var(--font-head); font-size: 17px; letter-spacing: 5px; font-weight: 900; }
+  .ttl .demo { color: var(--muted); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: rgba(5,6,15,.6); color: var(--text); font-family: var(--font-head); font-size: 13px; cursor: pointer; }
+  .seg button.on { border-color: var(--cyan); color: var(--cyan); }
+
+  .status { display: none; text-align: center; font-family: var(--font-head); font-size: 12px; letter-spacing: 1.5px; color: var(--cyan); min-height: 18px; padding: 0 12px; position: relative; z-index: 5; }
+
+  /* ---------- toast ---------- */
+  .toast { position: fixed; left: 50%; top: calc(62px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: 90%; padding: 12px 18px; border-radius: 12px; background: #12153a; border: 1px solid var(--cyan); font-size: 16px; font-weight: 600; z-index: 80; text-align: center; animation: toastIn .22s ease-out; transition: opacity .3s; pointer-events: none; }
+  .toast.out { opacity: 0; }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -8px); } }
+
+  /* ---------- meja (dibesarkan) ---------- */
+  .stage { flex: 1; position: relative; overflow: hidden; }
+  .felt-wrap { position: absolute; inset: 0; pointer-events: none; }
+  .felt {
+    position: absolute; left: 2%; right: 2%; top: 2%; bottom: 3%;
+    border-radius: 40% / 24%;
+    background: radial-gradient(ellipse at 50% 45%, #141a48, #080b22 75%);
+    border: 2px solid rgba(25,242,255,.45);
+  }
+  .felt::after { content: ""; position: absolute; inset: 6%; border-radius: inherit; border: 1px dashed rgba(122,92,255,.3); }
+
+  /* ---------- kartu ---------- */
+  .pc {
+    position: absolute;
+    width: var(--w); height: calc(var(--w) * 1.4);
+    font-size: calc(var(--w) * .18);
+    transform: translate(0, var(--lift, 0px)) rotate(var(--r, 0deg));
+    transition: transform .2s ease-out;
+    user-select: none; -webkit-user-select: none;
+  }
+  .pc.tmp { transition: none; transform: none; }
+  .flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .flip.down { transform: perspective(700px) rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: .55em; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+
+  .front { background: linear-gradient(160deg, #fffdf8, #f0e9df); border: 1px solid rgba(228,3,3,.55); color: #14183a; box-shadow: -.5px 0 1px rgba(60,20,20,.45); }
+  .front.red { color: #e40303; }
+  .corner { position: absolute; left: .32em; top: .22em; line-height: 1; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 1em; }
+  .corner i { display: block; font-style: normal; font-size: .82em; margin-top: .05em; }
+  .corner.br { left: auto; top: auto; right: .32em; bottom: .22em; transform: rotate(180deg); }
+  .mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3.35em; }
+  .mid.face-card { flex-direction: column; font-family: var(--font-head); font-weight: 900; font-size: 1.9em; line-height: 1; }
+  .mid.face-card small { font-size: .55em; margin-top: .1em; }
+
+  .cback { transform: rotateY(180deg); background: linear-gradient(145deg, #1d1658, #0a0724); border: 1px solid rgba(255,43,214,.6); display: flex; align-items: center; justify-content: center; }
+  .cback::after { content: ""; position: absolute; inset: .35em; border-radius: .35em; border: 1px solid rgba(25,242,255,.35); }
+  .cback { border: none; background: #e40303; }
+  .cback::after { display: none; }
+  .cback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+
+  .mine { cursor: pointer; }
+  .mine.sel { --lift: -10px; }
+  .mine.sel .front { border-color: var(--cyan); border-width: 2px; }
+  .gx { cursor: pointer; }
+
+  /* ---------- tumpukan kartu (di sisi pemain, bukan di tengah) ---------- */
+  #deck { position: absolute; z-index: 6; touch-action: none; cursor: pointer; transition: transform .5s cubic-bezier(.3,.7,.2,1); }
+  #deck::after { content: ""; position: absolute; inset: -14px; }
+  #deck .pc { transition: none; }
+  #deck.act { outline: 2px solid rgba(25,242,255,.75); outline-offset: 5px; border-radius: 8px; }
+  .ptag { position: absolute; transition: left .5s, top .5s; transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; background: var(--magenta); color: #04050c; font-family: var(--font-head); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; z-index: 7; pointer-events: none; }
+  .dots { position: absolute; display: flex; gap: 5px; transform: translate(-50%, -100%); z-index: 7; pointer-events: none; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--cyan); }
+  .dots i.on { background: var(--cyan); }
+
+  /* ---------- zona drop saat bagi kartu ---------- */
+  .zone { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed transparent; pointer-events: none; z-index: 2; transition: background .15s, border-color .15s; }
+  .zone.on { border-color: rgba(25,242,255,.4); background: rgba(25,242,255,.05); }
+  .zone.on.hot { border-color: var(--cyan); background: rgba(25,242,255,.16); }
+
+  /* ---------- pemain ---------- */
+  .plate { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; padding: 4px 8px 4px 5px; border-radius: 99px; background: rgba(12,15,40,.92); border: 1px solid var(--line); font-size: 14px; font-weight: 600; white-space: nowrap; z-index: 20; pointer-events: none; transition: border-color .2s, color .2s; }
+  .plate .n { max-width: 58px; overflow: hidden; text-overflow: ellipsis; }
+  .plate.drop { border-color: var(--magenta); background: #2a1048; }
+  .plate .a { font-size: 16px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(5,6,15,.8); border: 1px solid var(--line); }
+  .plate .cnt { min-width: 22px; height: 22px; padding: 0 6px; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: var(--cyan); color: #04050c; font-family: var(--font-head); font-size: 11px; font-weight: 900; }
+  .plate .cnt.zero { background: rgba(139,147,196,.25); color: var(--muted); }
+  .plate.turn { border-color: var(--cyan); color: var(--cyan); }
+  /* default: nama pemain disembunyikan, hanya badge sisa kartu (tahan tombol pemain untuk menampilkan) */
+  #seg { display: none; }
+  .pc.mine { touch-action: none; }
+  #beam { position: absolute; left: 0; top: 0; height: 130px; margin-top: -65px; transform-origin: 0 50%; pointer-events: none; z-index: 1; opacity: 0; transition: transform .55s cubic-bezier(.3,.7,.2,1), width .55s, opacity .3s; background: linear-gradient(90deg, rgba(25,242,255,.34), rgba(25,242,255,.05)); clip-path: polygon(0 46%, 100% 4%, 100% 96%, 0 54%); }
+  #beam.on { opacity: 1; }
+  .zone.lit { background: radial-gradient(circle, rgba(25,242,255,.32), rgba(25,242,255,0) 70%); animation: litp 1.3s ease-in-out infinite alternate; }
+  @keyframes litp { from { opacity: .5; } to { opacity: 1; } }
+  .plate.turn .cnt { box-shadow: 0 0 14px var(--cyan); }
+  .plate.passed::after { content: "LEWAT"; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; padding: 1px 7px; font-size: 10px; letter-spacing: 1px; color: var(--muted); background: rgba(5,6,15,.9); border: 1px solid var(--line); border-radius: 99px; }
+  .plate[data-id="me"].passed::after { top: auto; bottom: 100%; margin: 0 0 3px; }
+  .stage:not(.names) .plate .a, .stage:not(.names) .plate .n { display: none; }
+  .stage:not(.names) .plate { padding: 0; background: none; border-color: transparent; }
+  .plate.turn .cnt { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .plate.drop .cnt { background: var(--magenta); }
+
+  /* ---------- tombol bulat (ikon) ---------- */
+  .fab { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: rgba(16,19,42,.92); color: var(--text); cursor: pointer; transition: transform .15s, opacity .2s; }
+  .fab svg { width: 50%; height: 50%; }
+  .fab:active:not(:disabled) { transform: scale(.92); }
+  .fab:disabled { opacity: .35; cursor: not-allowed; }
+  .fab-pass { left: 14px; width: 54px; height: 54px; }
+  .fab-play { right: 14px; width: 54px; height: 54px; border: none; color: #04050c; background: linear-gradient(135deg, var(--cyan), var(--violet) 60%, var(--magenta)); box-shadow: 0 0 24px rgba(25,242,255,.45); }
+  .fab-play:disabled { box-shadow: none; }
+  .fab.cd { font-family: var(--font-head); font-size: 22px; font-weight: 900; }
+  .fab .ic-deal { display: none; }
+  .fab.deal .ic-deal { display: block; }
+  .fab.deal .ic-play { display: none; }
+
+  /* tombol mode berpikir bot */
+  #btnThink .slash { display: none; }
+  #btnThink.on { color: var(--cyan); border-color: var(--cyan); }
+  #btnThink.off { color: var(--muted); }
+  #btnThink.off .slash { display: block; }
+
+  /* emoji */
+  .plate[data-id="me"] .cnt { position: relative; pointer-events: auto; cursor: pointer; touch-action: none; }
+  .plate[data-id="me"] .cnt::after { content: ""; position: absolute; inset: -12px; }
+  .emo-menu { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
+  .emo-opt { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(12,15,40,.95); border: 1px solid var(--line); box-shadow: 0 0 14px rgba(25,242,255,.25); transition: scale .08s, border-color .08s, box-shadow .08s; animation: emoIn .06s ease-out backwards; }
+  .emo-opt.hot { scale: 1.35; border-color: var(--cyan); box-shadow: 0 0 22px var(--cyan); }
+  @keyframes emoIn { from { opacity: 0; scale: .7; } }
+  .emo { position: absolute; z-index: 45; transform: translate(-50%, -100%); font-size: 38px; line-height: 1; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); animation: emoPop var(--emo-ms, 2600ms) ease-out forwards; }
+  .emo.below { transform: translate(-50%, 0); }
+  @keyframes emoPop { 0% { opacity: 0; scale: .2; } 12% { opacity: 1; scale: 1.3; } 22% { scale: 1; } 85% { opacity: 1; } 100% { opacity: 0; translate: 0 -16px; } }
+  .emo.think { font-size: 26px; animation: emoThink .9s ease-in-out infinite alternate; }
+  @keyframes emoThink { from { opacity: .45; scale: .9; } to { opacity: 1; scale: 1.1; } }
+
+  /* kartu melayang saat dibuang */
+  .pc.fly::before { content: ""; position: absolute; inset: 0; border-radius: .55em; box-shadow: 0 14px 16px rgba(0,0,0,.55); }
+  .stage.throwing .felt { border-color: var(--cyan); box-shadow: inset 0 0 36px rgba(25,242,255,.28); }
+
+
+  .fab-tip { position: fixed; z-index: 300; padding: 8px 14px; border-radius: 10px; background: #12153a; border: 1px solid var(--cyan); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px rgba(25,242,255,.3); animation: fabTipIn .15s ease-out; }
+  @keyframes fabTipIn { from { opacity: 0; transform: translateY(4px); } }
+  .fab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="ttl"><h1 class="neon-text">POKER</h1><div class="demo">Mode demo UI</div></div>
+  <div id="seg" class="seg">
+    <button data-n="2">2</button><button data-n="3">3</button><button data-n="4" class="on">4</button>
+  </div>
+  <button id="btnPlayers" class="hdr-btn" title="Tahan untuk menampilkan nama pemain" aria-label="Tampilkan pemain">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.2c2.4.3 4 2.2 4 4.8"/></svg>
+  </button>
+  <button id="btnThink" class="hdr-btn on" title="Mode berpikir bot" aria-label="Mode berpikir bot">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 14.5a3.5 3.5 0 0 1-.4-7A5 5 0 0 1 16.8 7a3.8 3.8 0 0 1 .7 7.5z"/><circle cx="6.5" cy="18.2" r="1.1"/><circle cx="4" cy="21" r=".8"/><path class="slash" d="M3 3l18 18"/></svg>
+  </button>
+  <button id="btnReset" class="hdr-btn" title="Ulang" aria-label="Ulang">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+  </button>
+  <button id="btnExit" class="hdr-btn" title="Keluar" aria-label="Keluar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>
+  </button>
+</div>
+<div id="status" class="status"></div>
+
+<div id="stage" class="stage">
+  <div class="felt-wrap"><div class="felt"></div></div>
+  <div id="deck"></div>
+  <div id="dots" class="dots hidden"></div>
+  <div id="pileTag" class="ptag hidden"></div>
+</div>
+
+<button id="btnPass" class="fab fab-pass" title="Lewat" aria-label="Lewat" disabled>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6"/><path d="M13 6l6 6-6 6"/></svg>
+</button>
+<button id="btnEnd" class="fab fab-play" title="Buang Kartu" aria-label="Buang Kartu" disabled>
+  <svg class="ic-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="11" width="10" height="9" rx="1.8"/><path d="M12 8V2.8"/><path d="M9 5.6l3-3 3 3"/></svg>
+  <svg class="ic-deal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c3 0 4.5 10 8 10H21"/><path d="M3 17h3.5c1.5 0 2.6-1.6 3.6-3.4"/><path d="M13.9 9.4C14.9 8 16 7 17.5 7H21"/><path d="M18 4l3 3-3 3"/><path d="M18 14l3 3-3 3"/></svg>
+</button>
+
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage"), deckEl = $("deck"), tagEl = $("pileTag"), dotsEl = $("dots");
+  const btnPass = $("btnPass"), btnEnd = $("btnEnd"), btnReset = $("btnReset");
+
+  const _qn = +new URLSearchParams(location.search).get("n");
+  const NP = [2, 3, 4].includes(_qn) ? _qn : 4;   // jumlah pemain dari lobi (mode komputer)
+  let PER = Math.floor(52 / NP);                 // kartu per pemain
+  const TOTAL = 52;
+  const SHUFFLE_TAPS = 10;     // wajib tap 10x untuk mengocok
+  const RATIO = 1.4;
+  const SUITS = [{ s: "♠", red: false }, { s: "♥", red: true }, { s: "♦", red: true }, { s: "♣", red: false }];
+  const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  const PEOPLE = {
+    me:    { name: "Kamu",    av: "♠" },
+    left:  { name: "Neo", av: "🔥" },
+    top:   { name: "Zed", av: "⚡" },
+    right: { name: "Ria", av: "👑" },
+  };
+
+  // phase: gather → shuffle → shuffled → deal → dealt → playing → (tossing) → gather
+  let N = NP, phase = "gather", epoch = 0;
+  let pileN = 0, shuffleN = 0;
+  let gatherLeft = 0, drag = null, turnTimer = null, pileLayers = -1;
+  let deckArr = [], hands = {}, plates = {}, zones = {}, scat = [];
+  const S = { W: 0, H: 0, wMe: 64, wOp: 36 };
+  let hold = null;   // kartu yang baru dibuang & masih bisa dibatalkan
+
+  // mode online: table.html?room=KODE
+  const CODE = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
+  const ONLINE = !!CODE;
+  const hooks = {};            // diisi oleh mode online
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const setStatus = () => {}; // teks status dimatikan (hemat UI)
+  const buzz = (ms) => navigator.vibrate?.(ms);
+
+  function toast(msg) {
+    document.querySelector(".toast")?.remove();
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = msg;
+    // semua toast di tengah, tepat di bawah tumpukan kartu meja
+    const r = stage.getBoundingClientRect(), C = centerPos();
+    t.style.top = r.top + C.y + (S.wMe * RATIO * COMPACT) / 2 + 14 + "px";
+    document.body.appendChild(t);
+    setTimeout(() => t.classList.add("out"), 1900);
+    setTimeout(() => t.remove(), 2250);
+  }
+
+  // ---------- deck ----------
+  function newDeck() {
+    const d = [];
+    SUITS.forEach((su) => RANKS.forEach((r) => d.push({ r, s: su.s, red: su.red })));
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d;
+  }
+
+  // ---------- bikin kartu ----------
+  function mkCard(data, w, faceUp) {
+    const el = document.createElement("div");
+    el.className = "pc";
+    el._w = w;
+    el._d = data;
+    el.style.setProperty("--w", w + "px");
+    const isFace = data && ["J", "Q", "K"].includes(data.r);
+    const front = data ? `
+      <div class="face front ${data.red ? "red" : ""}">
+        <div class="corner">${data.r}<i>${data.s}&#xFE0E;</i></div>
+        <div class="mid ${isFace ? "face-card" : ""}">${isFace ? `${data.r}<small>${data.s}&#xFE0E;</small>` : data.s + "&#xFE0E;"}</div>
+        <div class="corner br">${data.r}<i>${data.s}&#xFE0E;</i></div>
+      </div>` : "";
+    el.innerHTML = `<div class="flip ${faceUp && data ? "" : "down"}">${front}<div class="face cback"><img src="logo.png" alt="" onerror="this.remove()"></div></div>`;
+    return el;
+  }
+  const place = (el, x, y, w) => {
+    el._w = w;
+    el.style.left = x - w / 2 + "px";
+    el.style.top = y - (w * RATIO) / 2 + "px";
+    el.style.setProperty("--w", w + "px");
+  };
+
+  // ---------- geometri ----------
+  const seatIds = () => (N === 2 ? ["me", "top"] : N === 3 ? ["me", "right", "left"] : ["me", "right", "top", "left"]);
+  const pilePos = () => {               // tumpukan ada di sisi pengocok (yang kalah)
+    const d = G.dealer;
+    if (!d || d === "me") return { x: S.W / 2, y: S.H * 0.64 };
+    const g = geom(d), cx = S.W / 2, cy = S.H * 0.46;
+    return { x: g.cx + (cx - g.cx) * 0.45, y: g.cy + (cy - g.cy) * 0.45 };
+  };
+  const centerPos = () => ({ x: S.W / 2, y: S.H * 0.46 }); // setelah bagi selesai: sisa kartu di tengah meja
+  const COMPACT = 0.55;                                     // ukuran sisa kartu di tengah
+  let pileCompact = false;
+  let customRows = false;   // susunan baris kartu sendiri diatur manual (maks 13 per baris)
+
+  // pindah/ubah ukuran tumpukan lewat transform (ringan, bisa dianimasikan)
+  function applyPilePose(instant) {
+    const H0 = pilePos(), C = centerPos();
+    if (instant) deckEl.style.transition = "none";
+    if (pileCompact) {
+      deckEl.style.transform = `translate(${C.x - H0.x}px, ${C.y - H0.y}px) scale(${COMPACT})`;
+      tagEl.style.left = C.x + (S.wMe * COMPACT) / 2 - 2 + "px";
+      tagEl.style.top = C.y + (S.wMe * RATIO * COMPACT) / 2 - 2 + "px";
+    } else {
+      deckEl.style.transform = "";
+      tagEl.style.left = H0.x + S.wMe / 2 - 2 + "px";
+      tagEl.style.top = H0.y + (S.wMe * RATIO) / 2 - 2 + "px";
+    }
+    if (instant) { void deckEl.offsetWidth; deckEl.style.transition = ""; }
+  }
+  const zoneR = () => Math.max(80, S.wMe * 1.5);
+
+  function geom(id) {
+    const { W, H, wMe, wOp } = S;
+    const off = 24 + wOp * 0.7;        // jarak nama -> tumpukan kartu lawan
+    const opp = { w: wOp };            // kartu lawan jadi satu tumpukan
+    switch (id) {
+      case "me":    return { me: true, cx: W / 2, cy: H * 0.87, bottom: H * 0.885, R: wMe * 2.2, ang: 7.5, step: wMe * 0.4, w: wMe, plate: [W / 2, Math.max(H * 0.5, H * 0.885 - (meRows() - 1) * wMe * 0.4 - (wMe * RATIO) / 2 - 26)] };
+      case "top":   return { ...opp, cx: W / 2,    cy: Math.max(22, H * 0.04) + off, plate: [W / 2,    Math.max(22, H * 0.04)] };
+      case "left":  return { ...opp, cx: W * 0.13, cy: H * 0.30 + off,               plate: [W * 0.13, H * 0.30] };
+      case "right": return { ...opp, cx: W * 0.87, cy: H * 0.30 + off,               plate: [W * 0.87, H * 0.30] };
+    }
+  }
+  const MAXROW = 13;           // batas kartu per baris kalau diatur manual
+  const ROW = 8;
+  const MAXROWS = 3;           // maksimal 3 baris kartu
+  const rowCap = (n) => Math.max(ROW, Math.ceil(n / MAXROWS));   // bawaan 8 per baris (26 kartu → 9)
+  const throwY = () => S.H * 0.6;                                // seret kartu ke atas garis ini = buang
+  const meRows = () => {
+    const A = hands.me || [];
+    if (!A.length) return 1;
+    if (customRows && A.every((x) => x.row !== undefined)) return new Set(A.map((x) => x.row)).size;
+    return Math.max(1, Math.ceil(A.length / rowCap(A.length)));
+  };               // kartu sendiri maksimal 8 per baris, sisanya naik ke atas
+  function cardPos(g, i, n = PER) {
+    if (g !== null && g.me) {
+      const A = hands.me || [], it = A[i];
+      let rows, row, col, inRow;
+      if (customRows && it && A.every((x) => x.row !== undefined)) {   // baris diatur manual
+        const rs = [...new Set(A.map((x) => x.row))].sort((x, y) => x - y);
+        const same = A.filter((x) => x.row === it.row);
+        rows = rs.length; row = rs.indexOf(it.row); col = same.indexOf(it); inRow = same.length;
+      } else {                                                          // bawaan: 8 per baris
+        const cap = rowCap(n);
+        rows = Math.max(1, Math.ceil(n / cap)); row = Math.floor(i / cap); col = i % cap;
+        inRow = Math.min(cap, n - row * cap);
+      }
+      const a = (col - (inRow - 1) / 2) * g.ang, rad = (a * Math.PI) / 180;
+      return {                                     // tiap baris = kipas rapat (berputar pada satu poros)
+        x: g.cx + g.R * Math.sin(rad),
+        y: g.bottom - row * g.step + g.R * (1 - Math.cos(rad)),
+        rot: a,
+        z: 10 + (rows - 1 - row) * 16 + col,      // baris bawah di depan, angka baris atas tetap kelihatan
+      };
+    }
+    const k = Math.min(i, 4);                      // lawan: satu tumpukan, tepinya saja yang kelihatan
+    return { x: g.cx + k * 2, y: g.cy - k * 2, rot: 0, z: 10 + i };
+  }
+
+  // pindahkan kartu ke baris lain (maks 13 per baris); lepas di atas baris teratas = baris baru
+  function moveCard(h, px, py) {
+    const g = geom("me"), A = hands.me, n = A.length;
+    const pos = new Map(A.map((x, i) => [x, cardPos(g, i, n)]));
+    const rowOf = new Map();
+    const manual = customRows && A.every((x) => x.row !== undefined);
+    A.forEach((x, i) => rowOf.set(x, manual ? x.row : Math.floor(i / rowCap(n))));
+    const others = A.filter((x) => x !== h);
+    if (!others.length) return;
+    let best = others[0], bd = Infinity;
+    others.forEach((o) => { const q = pos.get(o), d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; best = o; } });
+    let t = rowOf.get(best);
+    const topY = Math.min(...others.map((o) => pos.get(o).y));
+    const rowCount = new Set(others.map((o) => rowOf.get(o))).size;
+    if (py < topY - g.step * 0.6 && rowCount < MAXROWS) t = Math.max(...others.map((o) => rowOf.get(o))) + 1;
+    const same = others.filter((o) => rowOf.get(o) === t);
+    if (rowOf.get(h) !== t && same.length >= MAXROW) return toast(`Maksimal ${MAXROW} kartu per baris`);
+    const ins = same.filter((o) => pos.get(o).x < px).length;
+    A.splice(A.indexOf(h), 1);
+    let base = A.findIndex((o) => rowOf.get(o) === t);
+    if (base < 0) base = A.length;
+    A.splice(base + ins, 0, h);
+    if (customRows || rowOf.get(h) !== t) {
+      A.forEach((x) => (x.row = x === h ? t : rowOf.get(x)));
+      customRows = true;
+    }
+    A.forEach((x, i) => { x.idx = i; x.el.style.zIndex = 10 + i; });
+  }
+
+  // posisi kartu sendiri sekarang (untuk animasi geser)
+  const snapMe = () => new Map((hands.me || []).map((h) => [h, {
+    x: parseFloat(h.el.style.left) + h.el._w / 2,
+    y: parseFloat(h.el.style.top) + (h.el._w * RATIO) / 2,
+    r: parseFloat(h.el.style.getPropertyValue("--r")) || 0,
+  }]));
+
+  // kartu meluncur dari posisi lama ke posisi baru, melenting sedikit seperti kartu sungguhan
+  function glideHand(old, dragged) {
+    (hands.me || []).forEach((h) => {
+      const o = old.get(h);
+      if (!o) return;
+      const nx = parseFloat(h.el.style.left) + h.el._w / 2, ny = parseFloat(h.el.style.top) + (h.el._w * RATIO) / 2;
+      const nr = parseFloat(h.el.style.getPropertyValue("--r")) || 0;
+      const dx = o.x - nx, dy = o.y - ny;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(o.r - nr) < 0.5) return;
+      const lift = h.el.classList.contains("sel") ? -10 : 0, big = h === dragged;
+      h.el.animate([
+        { transform: `translate(${dx}px, ${dy + lift}px) rotate(${o.r}deg) scale(${big ? 1.1 : 1})` },
+        { transform: `translate(0px, ${lift}px) rotate(${nr}deg) scale(1)` },
+      ], { duration: big ? 420 : 320, easing: "cubic-bezier(.22,1.25,.36,1)" });
+    });
+  }
+
+  function relayoutMe(old, dragged) {
+    const A = hands.me || [];
+    A.forEach((h) => (h.el.style.transition = "none"));   // cegah transisi CSS menimpa animasi
+    layout();
+    glideHand(old, dragged);
+    setTimeout(() => A.forEach((h) => (h.el.style.transition = "")), 460);
+  }
+
+  // kartu dilempar ke meja: terangkat, berputar, mendarat, memantul kecil
+  function throwTo(el, x, y, w, r, delay = 0) {
+    const ow = el._w, ox = parseFloat(el.style.left) + ow / 2, oy = parseFloat(el.style.top) + (ow * RATIO) / 2;
+    const or = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    place(el, x, y, w);
+    el.style.setProperty("--r", r + "deg");
+    const dx = ox - x, dy = oy - y, dist = Math.hypot(dx, dy);
+    const lift = Math.min(70, 20 + dist * 0.12), spin = (dx > 0 ? -1 : 1) * Math.min(22, dist * 0.06);
+    el.classList.add("fly");
+    const a = el.animate([
+      { transform: `translate(${dx}px, ${dy}px) rotate(${or}deg) scale(${ow / w})`, offset: 0, easing: "ease-out" },
+      { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - lift}px) rotate(${(or + r) / 2 + spin}deg) scale(1.22)`, offset: 0.42, easing: "ease-in" },
+      { transform: `translate(0px, 0px) rotate(${r + spin * 0.25}deg) scale(0.98)`, offset: 0.78, easing: "ease-out" },
+      { transform: `translate(0px, -5px) rotate(${r}deg) scale(1.04)`, offset: 0.9, easing: "ease-in" },
+      { transform: `translate(0px, 0px) rotate(${r}deg) scale(1)`, offset: 1 },
+    ], { duration: 600, delay, fill: "backwards" });
+    a.finished.then(() => el.classList.remove("fly")).catch(() => el.classList.remove("fly"));
+  }
+
+  // sisa kartu setelah pembagian: dibuka di tengah meja
+  function spawnRest(list) {
+    const w = S.wMe * 0.78, P = pilePos();
+    list.forEach((data, k) => {
+      const fx = 0.5 + (k - (list.length - 1) / 2) * 0.12, fy = 0.46 + (Math.random() - 0.5) * 0.03, r = (Math.random() - 0.5) * 18;
+      const el = mkCard(data, w, true);
+      el.style.zIndex = 3;
+      place(el, fx * S.W, fy * S.H, w);
+      el.style.setProperty("--r", r + "deg");
+      stage.appendChild(el);
+      scat.push({ el, fx, fy });
+      const opt = { duration: 460, delay: k * 80, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" };
+      el.animate([
+        { transform: `translate(${P.x - fx * S.W}px, ${P.y - fy * S.H}px) rotate(0deg) scale(${S.wMe / w})` },
+        { transform: `translate(0px, 0px) rotate(${r}deg) scale(1)` },
+      ], opt);
+      el.querySelector(".flip").animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], opt);
+    });
+    setPile(0);
+    toast(list.length > 1 ? `Sisa ${list.length} kartu dibuka` : "Sisa 1 kartu dibuka");
+  }
+
+  // kartu diseret ke meja = dibuang
+  function dropToTable(h, px, py, r) {
+    const el = h.el;
+    const back = () => {
+      const old = snapMe();
+      old.set(h, { x: px, y: py, r });
+      el.style.transition = "none"; el.style.transform = "";
+      relayoutMe(old, h);
+    };
+    if (phase !== "playing" || G.cur !== "me") { toast("Belum giliranmu"); return back(); }
+    const picks = el.classList.contains("sel") ? hands.me.filter((x) => x.el.classList.contains("sel")) : [h];
+    const c = TL.parse(picks.map((x) => x.data));
+    if (!c) { toast("Kombinasi tidak valid"); return back(); }
+    if (!TL.beats(c, G.last)) { toast("Tidak bisa melawan kartu di meja"); return back(); }
+    place(el, px, py, el._w);
+    el.style.setProperty("--r", r + "deg");
+    el.style.transition = "none"; el.style.transform = "";
+    setTimeout(() => (el.style.transition = ""), 800);
+    if (ONLINE) {   // online: lewat tombol Buang supaya dikirim ke server
+      if (btnEnd.disabled) { toast("Belum giliranmu"); return back(); }
+      hands.me.forEach((x) => x.el.classList.toggle("sel", picks.includes(x)));
+      return btnEnd.click();
+    }
+    holdPlay(picks, () => doPlay("me", picks));
+  }
+
+  function placePlate(id) {
+    const p = plates[id]; if (!p) return;
+    const g = geom(id), hw = p.offsetWidth / 2 + 6;
+    p.style.left = Math.max(hw, Math.min(S.W - hw, g.plate[0])) + "px";
+    p.style.top = g.plate[1] + "px";
+  }
+
+  function layout() {
+    const r = stage.getBoundingClientRect();
+    S.W = r.width; S.H = r.height;
+    S.wMe = Math.max(50, Math.min(72, S.W * 0.17));
+    S.wOp = S.wMe * 0.58;
+
+    const P = pilePos();
+    deckEl.style.width = S.wMe + "px";
+    deckEl.style.height = S.wMe * RATIO + "px";
+    deckEl.style.left = P.x - S.wMe / 2 + "px";
+    deckEl.style.top = P.y - (S.wMe * RATIO) / 2 + "px";
+    [...deckEl.children].forEach((c) => c.style.setProperty("--w", S.wMe + "px"));
+    applyPilePose(true);
+    dotsEl.style.left = P.x + "px";
+    dotsEl.style.top = P.y - (S.wMe * RATIO) / 2 - 12 + "px";
+
+    const R = zoneR();
+    seatIds().forEach((id) => {
+      const g = geom(id), p = plates[id], z = zones[id];
+      if (p) placePlate(id);
+      if (z) { z.style.width = z.style.height = R * 2 + "px"; z.style.left = g.cx + "px"; z.style.top = g.cy + "px"; }
+      (hands[id] || []).forEach((h) => {
+        const pos = cardPos(g, h.idx, phase === "playing" ? hands[id].length : PER);
+        place(h.el, pos.x, pos.y, g.w);
+        h.el.style.setProperty("--r", pos.rot + "deg");
+        h.el.style.zIndex = pos.z;
+      });
+    });
+    scat.forEach((s) => place(s.el, s.fx * S.W, s.fy * S.H, S.wMe * 0.78));
+  }
+
+  // ---------- tumpukan ----------
+  function setPile(n, force) {
+    pileN = n;
+    const L = n <= 0 ? 0 : Math.min(6, 1 + Math.floor(n / 9));
+    if (L !== pileLayers || force) {
+      deckEl.innerHTML = "";
+      for (let i = 0; i < L; i++) {
+        const c = mkCard(null, S.wMe);
+        c.style.left = "0px"; c.style.top = "0px";
+        c.style.transform = `translate(${-i * 0.5}px, ${-i * 0.7}px)`;
+        deckEl.appendChild(c);
+      }
+      pileLayers = L;
+    }
+    updateUI();
+  }
+
+  function updateUI() {
+    const t = pileN > 0 && phase !== "shuffle" && phase !== "shuffled" ? String(pileN) : "";
+    tagEl.textContent = t;
+    tagEl.classList.toggle("hidden", !t);
+    const sh = phase === "shuffle" || phase === "shuffled";
+    dotsEl.classList.toggle("hidden", !sh);
+    [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i < shuffleN));
+    const live = G.dealer === "me" && (phase === "shuffle" || (phase === "deal" && pileN > 0));
+    deckEl.classList.toggle("act", live);
+    deckEl.style.pointerEvents = live ? "auto" : "none";
+    seatIds().forEach((id) => zones[id]?.classList.toggle("on", phase === "deal" && (hands[id] || []).length < PER));
+  }
+
+  function refreshCounts() {
+    seatIds().forEach((id) => {
+      const n = (hands[id] || []).length;
+      const b = plates[id]?.querySelector(".cnt");
+      if (b) { b.textContent = n; b.classList.toggle("zero", n === 0); }
+    });
+  }
+
+  function buildSeats() {
+    Object.values(plates).forEach((p) => p.remove());
+    Object.values(zones).forEach((z) => z.remove());
+    plates = {}; zones = {};
+    seatIds().forEach((id) => {
+      const z = document.createElement("div");
+      z.className = "zone";
+      stage.appendChild(z);
+      zones[id] = z;
+      const p = document.createElement("div");
+      p.className = "plate";
+      p.dataset.id = id;
+      p.innerHTML = `<span class="a"></span><span class="n"></span><span class="cnt zero">0</span>`;
+      p.querySelector(".n").textContent = PEOPLE[id].name;
+      p.querySelector(".a").textContent = PEOPLE[id].av;
+      stage.appendChild(p);
+      plates[id] = p;
+      if (id === "me") bindEmoji(p.querySelector(".cnt"));
+    });
+    Object.keys(bubbles).forEach(clearBubble);
+  }
+
+  // ---------- 1) kumpulkan kartu (tap satu-satu) ----------
+  function spawnScatter(list, fromPile) {
+    const w = S.wMe * 0.78, from = fromPile && pileCompact;
+    const P = from ? centerPos() : pilePos(), s0 = (from ? S.wMe * COMPACT : S.wMe) / w;
+    list.forEach((data, k) => {
+      const fx = 0.2 + Math.random() * 0.6, fy = 0.25 + Math.random() * 0.36;
+      const r = Math.random() * 360 - 180;
+      const el = mkCard(data, w, Math.random() < 0.5);
+      el.classList.add("gx");
+      el.style.zIndex = 4;
+      place(el, fx * S.W, fy * S.H, w);
+      el.style.setProperty("--r", r + "deg");
+      stage.appendChild(el);
+      scat.push({ el, fx, fy });
+      if (fromPile) {
+        const dx = P.x - fx * S.W, dy = P.y - fy * S.H;
+        el.animate([
+          { transform: `translate(${dx}px, ${dy}px) rotate(0deg) scale(${s0})` },
+          { transform: `translate(0px, 0px) rotate(${r}deg) scale(1)` },
+        ], { duration: 340, delay: k * 14, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
+      }
+    });
+  }
+
+  function collect(el) {
+    if (el._taken) return;
+    el._taken = true;
+    const ep = epoch;
+    el.classList.remove("gx", "sel", "mine");
+    scat = scat.filter((s) => s.el !== el);
+    Object.keys(hands).forEach((id) => { hands[id] = hands[id].filter((h) => h.el !== el); });
+    refreshCounts();
+    gatherLeft--;
+    if (G.dealer === "me") setStatus(`Tap kartu · sisa ${gatherLeft}`);
+    buzz(8);
+
+    const f = el.querySelector(".flip");
+    if (!f.classList.contains("down")) {
+      f.classList.add("down");
+      f.animate([{ transform: "perspective(700px) rotateY(0deg)" }, { transform: "perspective(700px) rotateY(180deg)" }], { duration: 200 });
+    }
+    const w = el._w, P = pilePos();
+    const cx = parseFloat(el.style.left) + w / 2, cy = parseFloat(el.style.top) + (w * RATIO) / 2;
+    const r = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    el.style.zIndex = 55;
+    el.animate([
+      { transform: `translate(0px, 0px) rotate(${r}deg)` },
+      { transform: `translate(${P.x - cx}px, ${P.y - cy}px) rotate(0deg) scale(${S.wMe / w})` },
+    ], { duration: 240, easing: "ease-in", fill: "forwards" }).finished.then(() => {
+      el.remove();
+      if (ep !== epoch) return;
+      setPile(pileN + 1);
+      if (pileN >= TOTAL && gatherLeft === 0) beginShuffle();
+    }).catch(() => {});
+  }
+
+  // ---------- 2) kocok pakai tangan (tap tumpukan 10x) ----------
+  function beginShuffle() {
+    phase = "shuffle"; shuffleN = 0;
+    updateUI();
+    if (ONLINE) setTimeout(() => hooks.shuffling(), 0);
+    if (G.dealer !== "me") return ONLINE ? undefined : autoShuffle();
+    setStatus("Kocok kartu · tap tumpukan");
+    toast("Kartu terkumpul — saatnya mengocok");
+  }
+
+  // ketuk tumpukan: 3 kartu teratas terbelah lalu menyatu lagi (ringan, tanpa kartu sementara)
+  function riffleAnim() {
+    [...deckEl.children].slice(-3).forEach((l, i) => {
+      const dir = (i % 2 ? 1 : -1) * (shuffleN % 2 ? 1 : -1), base = l.style.transform;
+      l.animate([{ transform: base }, { transform: `translate(${dir * 26}px, ${-6 - i * 3}px) rotate(${dir * 8}deg)` }, { transform: base }], { duration: 280, easing: "ease-out" });
+    });
+  }
+
+  function shuffleTap() {
+    if (phase !== "shuffle") return;
+    const ep = epoch;
+    shuffleN++;
+    hooks.shuffled?.();
+    riffleAnim();
+    updateUI();
+    buzz(8);
+    setStatus(`Kocok kartu · ${shuffleN}/${SHUFFLE_TAPS}`);
+    if (shuffleN >= SHUFFLE_TAPS) {
+      phase = "shuffled";
+      setTimeout(() => { if (ep === epoch) finishShuffle(); }, 420);
+    }
+  }
+
+  // ---------- pengocok = komputer: kumpul, kocok, bagi otomatis ----------
+  function autoCollect() {
+    const ep = epoch;
+    const els = [...stage.querySelectorAll(":scope > .pc.gx")].sort(() => Math.random() - 0.5);
+    els.forEach((el, i) => setTimeout(() => ep === epoch && collect(el), 1500 + i * 55));
+  }
+
+  async function autoShuffle() {
+    const ep = epoch;
+    setStatus(`${nm(G.dealer)} mengocok kartu…`);
+    toast(`${nm(G.dealer)} mengocok kartu`);
+    for (let i = 0; i < SHUFFLE_TAPS; i++) {
+      await sleep(430);
+      if (ep !== epoch) return;
+      shuffleN++; riffleAnim(); updateUI(); buzz(6);
+    }
+    await sleep(500);
+    if (ep === epoch) autoDeal();
+  }
+
+  function dealOne(id, fx, fy) {
+    const g = geom(id), idx = hands[id].length, p = cardPos(g, idx);
+    const data = deckArr.pop();
+    const c = mkCard(data, g.w);
+    place(c, p.x, p.y, g.w);
+    c.style.setProperty("--r", p.rot + "deg");
+    c.style.zIndex = p.z;
+    stage.appendChild(c);
+    hands[id].push({ el: c, data, idx });
+    c.animate([
+      { transform: `translate(${fx - p.x}px, ${fy - p.y}px) rotate(0deg) scale(${S.wMe / g.w})` },
+      { transform: `translate(0px, 0px) rotate(${p.rot}deg) scale(1)` },
+    ], { duration: 230, easing: "cubic-bezier(.25,.8,.3,1)" });
+    refreshCounts();
+  }
+
+  async function autoDeal() {
+    const ep = epoch, ids = seatIds(), start = ids.indexOf(G.dealer), P = pilePos();
+    deckArr = newDeck();
+    hands = {};
+    ids.forEach((id) => (hands[id] = []));
+    refreshCounts();
+    phase = "autodeal";
+    updateUI();
+    setStatus(`${nm(G.dealer)} membagi kartu…`);
+    toast(`${nm(G.dealer)} membagi kartu`);
+    for (let i = 0; i < ids.length * PER; i++) {
+      await sleep(75);
+      if (ep !== epoch) return;
+      setPile(pileN - 1);
+      dealOne(ids[(start + 1 + i) % ids.length], P.x, P.y);
+    }
+    await sleep(300);
+    if (ep === epoch) afterDeal();
+  }
+
+  function finishShuffle() {
+    deckArr = ONLINE ? Array(TOTAL).fill(null) : newDeck();   // online: isi kartu dari server
+    hands = {};
+    seatIds().forEach((id) => (hands[id] = []));
+    refreshCounts();
+    phase = "deal";
+    updateUI();
+    updateDealStatus();
+    toast("Kartu siap dibagikan");
+  }
+
+  // ---------- 3) bagi kartu: seret dari tumpukan ke pemain ----------
+  const dealtCount = () => Object.values(hands).reduce((a, h) => a + h.length, 0);
+  const needCount = () => seatIds().length * PER;
+  const updateDealStatus = () => setStatus(`Seret kartu ke pemain · ${dealtCount()}/${needCount()}`);
+
+  function nearestSeat(px, py) {
+    // sudah ditarik cukup jauh dari tumpukan = otomatis ke pemain terdekat (tanpa harus pas di lingkaran)
+    const P0 = pilePos();
+    const far = Math.hypot(px - P0.x, py - P0.y) > 45;
+    let best = null, bd = far ? Infinity : zoneR() * 1.15;
+    seatIds().forEach((id) => {
+      if ((hands[id] || []).length >= PER) return;
+      const g = geom(id), d = Math.hypot(px - g.cx, py - g.cy);
+      if (d < bd) { bd = d; best = id; }
+    });
+    return best;
+  }
+
+  function startDrag(e) {
+    if (drag) return;
+    e.preventDefault();
+    const sr = stage.getBoundingClientRect(), P = pilePos();
+    const el = mkCard(null, S.wMe);
+    el.classList.add("tmp");
+    place(el, P.x, P.y, S.wMe);
+    el.style.zIndex = 60;
+    el.style.pointerEvents = "none";
+    stage.appendChild(el);
+    setPile(pileN - 1);
+    drag = { el, sr, P, hot: null, x: P.x, y: P.y };
+    buzz(6);
+    moveDrag(e);
+    window.addEventListener("pointermove", moveDrag);
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+  }
+
+  function moveDrag(e) {
+    if (!drag) return;
+    drag.x = e.clientX - drag.sr.left;
+    drag.y = e.clientY - drag.sr.top;
+    drag.el.style.transform = `translate(${drag.x - drag.P.x}px, ${drag.y - drag.P.y}px) scale(1.1) rotate(-4deg)`;
+    const t = nearestSeat(drag.x, drag.y);
+    if (t !== drag.hot) {
+      setHot(drag.hot, false);
+      setHot(t, true);
+      drag.hot = t;
+    }
+  }
+
+  function setHot(id, on) {
+    if (!id) return;
+    zones[id]?.classList.toggle("hot", on);
+    plates[id]?.classList.toggle("drop", on);
+  }
+
+  function dropListeners() {
+    window.removeEventListener("pointermove", moveDrag);
+    window.removeEventListener("pointerup", endDrag);
+    window.removeEventListener("pointercancel", endDrag);
+  }
+
+  function cancelDrag() {
+    if (!drag) return;
+    dropListeners();
+    drag.el.remove();
+    setHot(drag.hot, false);
+    drag = null;
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    dropListeners();
+    const d = drag, ep = epoch;
+    drag = null;
+    setHot(d.hot, false);
+    const target = nearestSeat(d.x, d.y);
+
+    if (!target) {   // dilepas di luar zona → balik ke tumpukan
+      d.el.animate([{ transform: d.el.style.transform }, { transform: "translate(0px, 0px) scale(1) rotate(0deg)" }], { duration: 180, easing: "ease-out" }).finished
+        .catch(() => {}).then(() => { d.el.remove(); if (ep === epoch) setPile(pileN + 1); });
+      return;
+    }
+
+    d.el.remove();
+    const id = target, g = geom(id), idx = hands[id].length, p = cardPos(g, idx);
+    const data = deckArr.pop();
+    const c = mkCard(data, g.w);
+    place(c, p.x, p.y, g.w);
+    c.style.setProperty("--r", p.rot + "deg");
+    c.style.zIndex = p.z;
+    stage.appendChild(c);
+    hands[id].push({ el: c, data, idx });
+    c.animate([
+      { transform: `translate(${d.x - p.x}px, ${d.y - p.y}px) rotate(0deg) scale(${S.wMe / g.w})` },
+      { transform: `translate(0px, 0px) rotate(${p.rot}deg) scale(1)` },
+    ], { duration: 230, easing: "cubic-bezier(.25,.8,.3,1)" });
+    buzz(10);
+    refreshCounts();
+    updateUI();
+    updateDealStatus();
+    hooks.dealtOne?.(id);
+    if (dealtCount() >= needCount()) afterDeal();
+  }
+
+  function flipUp(el) {
+    const f = el.querySelector(".flip");
+    f.classList.remove("down");
+    f.animate(
+      [{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(90deg) scale(1.1)" }, { transform: "perspective(700px) rotateY(0deg)" }],
+      { duration: 420, easing: "ease-in-out" }
+    );
+    el.classList.add("mine");
+  }
+
+  async function afterDeal() {
+    if (ONLINE) return hooks.dealt();
+    const ep = epoch;
+    phase = "dealt";
+    const rest = deckArr.splice(0);
+    if (rest.length) spawnRest(rest);
+    pileCompact = true;
+    applyPilePose();
+    updateUI();
+    await sleep(350);
+    if (ep !== epoch) return;
+    hands.me.forEach((h, i) => setTimeout(() => ep === epoch && flipUp(h.el), i * 120));
+    await sleep(hands.me.length * 120 + 450);
+    if (ep !== epoch) return;
+    phase = "playing";
+    updateUI();
+    toast("Kartu siap dimainkan");
+    startGame();
+  }
+
+  // ---------- Poker (Tiến Lên) ----------
+  const G = { cur: null, last: null, lastBy: null, boom: null, passed: new Set(), done: [], first: true, lead: null, center: [], dealer: "me" };
+  const nm = (id) => PEOPLE[id].name;
+  const isTwo = (c) => !!c && c.t === "set" && c.v === 12;                      // 2 (single/pair/triple)
+  const isBoom = (c) => !!c && (c.t === "boom" || c.t === "dboom");
+  const active = () => seatIds().filter((id) => !G.done.includes(id));
+  const isHand = (id, h) => hands[id].includes(h);
+
+  function moveTo(el, x, y, w, r) {
+    const ow = el._w, ox = parseFloat(el.style.left) + ow / 2, oy = parseFloat(el.style.top) + (ow * RATIO) / 2;
+    const or = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    place(el, x, y, w);
+    el.style.setProperty("--r", r + "deg");
+    el.animate([
+      { transform: `translate(${ox - x}px, ${oy - y}px) rotate(${or}deg) scale(${ow / w})` },
+      { transform: `translate(0px, 0px) rotate(${r}deg) scale(1)` },
+    ], { duration: 260, easing: "cubic-bezier(.25,.8,.3,1)" });
+  }
+
+  async function startGame() {
+    const ep = epoch, ids = seatIds();
+    G.done = []; G.last = null; G.lastBy = null; G.boom = null; G.passed = new Set(); G.center = [];
+    const old0 = snapMe();
+    hands.me.sort((a, b) => TL.rv(a.data) - TL.rv(b.data));
+    ids.forEach((id) => hands[id].forEach((h, i) => { h.idx = i; h.el.style.zIndex = 10 + i; }));
+    relayoutMe(old0);
+    // awal sesi: semua angka 3 dikumpulkan ke meja
+    const holder = ids.find((id) => hands[id].some((h) => h.data.r === "3" && h.data.s === "♦")) || ids.find((id) => hands[id].some((h) => h.data.r === "3")) || ids[0];
+    const threes = [];
+    if (G.first) ids.forEach((id) => hands[id].filter((h) => h.data.r === "3").forEach((h) => threes.push({ id, h })));   // hanya di awal sesi
+    const C = centerPos(), w = S.wMe * 0.78, k = threes.length, sp = Math.min(w * 0.55, (S.W - w - 30) / Math.max(1, k - 1));
+    threes.forEach(({ id, h }, i) => {
+      hands[id] = hands[id].filter((x) => x !== h);
+      h.el.classList.remove("mine", "sel");
+      const f = h.el.querySelector(".flip");
+      if (f.classList.contains("down")) { f.classList.remove("down"); f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 260 }); }
+      h.el.style.zIndex = 12 + i;
+      moveTo(h.el, C.x + (i - (k - 1) / 2) * sp, C.y, w, (Math.random() - 0.5) * 8);
+      G.center.push(h.el);
+    });
+    ids.forEach((id) => hands[id].forEach((h, i) => (h.idx = i)));
+    layout(); refreshCounts();
+    const lead = G.first ? holder : G.lead;
+    toast(G.first ? `Semua angka 3 dikumpulkan · ${nm(holder)} pegang 3♦, jalan duluan` : `${nm(lead)} juara 1 · jalan duluan`);
+    if (G.first) setStatus("Mengumpulkan angka 3…");
+    await sleep(G.first ? 1900 : 800);
+    if (ep !== epoch) return;
+    discardCenter();
+    G.first = false;
+    G.cur = lead;
+    turn();
+  }
+
+  function turn() {
+    const ep = epoch, mine = G.cur === "me";
+    savePlay();
+    Object.entries(plates).forEach(([id, p]) => { p.dataset.id = id; p.classList.toggle("turn", id === G.cur); p.classList.toggle("passed", G.passed.has(id)); });
+    setBeam(G.cur);
+    btnEnd.disabled = !mine;
+    btnPass.disabled = !mine || !G.last;
+    setStatus(mine ? (G.last ? "Giliranmu · lawan atau lewat" : "Giliranmu · buang bebas") : `Giliran ${nm(G.cur)}`);
+    if (!mine) {
+      const id = G.cur, mv = TL.bot(hands[id].map((h) => h.data), G.last, false);   // putusan bot ditentukan di awal giliran
+      // lewat = tidak perlu mikir, cukup emoji; main kartu = kadang mikir 2-5 detik
+      const t = mv ? thinkMs(id) : 900 + Math.random() * 400;
+      if (!mv && Math.random() < 0.65) botEmote(id, rnd(["😭", "😂", "😎", "😡"]), 250);
+      if (mv && t > 1800) setTimeout(() => ep === epoch && G.cur === id && phase === "playing" && bubble(id, "💭", 0, "think"), 500);
+      setTimeout(() => ep === epoch && phase === "playing" && G.cur === id && botPlay(mv), t);
+    }
+  }
+
+  function botPlay(mv) {
+    const id = G.cur, pool = hands[id].slice();
+    if (bubbles[id]?.classList.contains("think")) clearBubble(id);   // hanya 💭 yang dihapus, emoji dibiarkan sampai habis sendiri
+    if (!mv) return pass(id);
+    doPlay(id, mv.map((c) => pool.splice(pool.findIndex((h) => h.data === c), 1)[0]));
+  }
+
+  function playSel() {
+    if (phase !== "playing" || G.cur !== "me") return;
+    const picks = hands.me.filter((h) => h.el.classList.contains("sel"));
+    if (!picks.length) return toast("Pilih kartu dulu");
+    const c = TL.parse(picks.map((h) => h.data));
+    if (!c) return toast("Kombinasi tidak valid");
+    if (!TL.beats(c, G.last)) return toast("Tidak bisa melawan kartu di meja");
+    holdPlay(picks, () => doPlay("me", picks));
+  }
+
+  function discardCenter() {
+    G.center.forEach((el) => {
+      const x = S.W * (0.5 + (Math.random() - 0.5) * 0.14), y = S.H * (0.46 + (Math.random() - 0.5) * 0.06), r = Math.random() * 360 - 180;
+      stage.appendChild(el);   // yang dibuang belakangan ada di urutan paling atas
+      moveTo(el, x, y, S.wMe * 0.78, r);
+      el.style.zIndex = 3;
+      scat.push({ el, fx: x / S.W, fy: y / S.H });
+    });
+    G.center = [];
+  }
+
+  function doPlay(id, picks) {
+    const ep = epoch;
+    const old = id === "me" ? snapMe() : null;
+    const pl = G.last, pb = G.lastBy, pbm = G.boom;   // meja sebelum kartu ini dibuang
+    G.passed.clear();   // lewat hanya berlaku untuk giliran itu; ada yang buang → semua boleh melawan lagi
+    discardCenter();
+    picks.sort((a, b) => TL.rv(a.data) - TL.rv(b.data));
+    const combo = TL.parse(picks.map((h) => h.data));
+    hands[id] = hands[id].filter((h) => !picks.includes(h));
+    hands[id].forEach((h, i) => { h.idx = i; h.el.style.zIndex = 10 + i; });
+    const C = centerPos(), w = S.wMe * 0.78, k = picks.length;
+    const sp = Math.min(w * 0.55, (S.W - w - 30) / Math.max(1, k - 1));
+    picks.forEach((h, i) => {
+      h.el.classList.remove("mine", "sel");
+      const f = h.el.querySelector(".flip");
+      if (f.classList.contains("down")) { f.classList.remove("down"); f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 260 }); }
+      h.el.style.zIndex = 12 + i;
+      throwTo(h.el, C.x + (i - (k - 1) / 2) * sp, C.y, w, (Math.random() - 0.5) * 8, i * 45);
+      G.center.push(h.el);
+    });
+    // bom melawan 2, atau bom melawan bom: kalau tidak ada yang membalas, sesi selesai dan yang dibom kalah
+    const boom = isBoom(combo) && (isTwo(pl) || (pbm && isBoom(pl))) ? { by: id, victim: pb } : null;
+    G.last = combo; G.lastBy = id; G.boom = boom; G.first = false;
+    buzz(10);
+    if (old) relayoutMe(old); else layout();
+    refreshCounts();
+    const emptied = !hands[id].length;
+    if (emptied) G.done.push(id);
+    if (boom) toast(`💥 ${nm(id)} ngebom ${nm(boom.victim)}`);
+    if (boom) react("boom", { id, victim: boom.victim }); else if (isTwo(combo)) react("two", { id });
+    if (emptied) react("out", { id });
+    if (boom && !active().filter((x) => x !== id).length) return endByBoom();
+    if (emptied && boom) { toast(`${nm(id)} habis · bomnya masih bisa dibalas`); return advance(); }
+    if (emptied) {
+      toast(`${nm(id)} habis · juara ${G.done.length}`);
+      if (active().length <= 1) { G.done.push(...active()); persistEnd(); return setTimeout(() => ep === epoch && endSession(), 900); }
+      const ids = seatIds();
+      let i = ids.indexOf(id);
+      do { i = (i + 1) % ids.length; } while (G.done.includes(ids[i]));
+      const nxt = ids[i];
+      G.cur = null; setBeam(null);
+      btnEnd.disabled = btnPass.disabled = true;
+      savePlay({ free: true, cur: nxt });
+      return setTimeout(() => {
+        if (ep !== epoch) return;
+        discardCenter();
+        G.last = null; G.lastBy = null; G.boom = null; G.passed.clear(); G.cur = nxt;
+        toast(`${nm(nxt)} buang bebas`);
+        turn();
+      }, 1000);
+    }
+    advance();
+  }
+
+  function pass(id) {
+    react("pass", { id });
+    G.passed.add(id);
+    advance();
+  }
+
+  function advance() {
+    const ids = seatIds(), act = active();
+    if (G.last && act.filter((x) => x !== G.lastBy).every((x) => G.passed.has(x))) {   // semua lewat → pemain terakhir buang bebas
+      if (G.boom) return endByBoom();   // bom tidak terbalas
+      let lead = G.lastBy;
+      if (G.done.includes(lead)) { let i = ids.indexOf(lead); do { i = (i + 1) % ids.length; } while (G.done.includes(ids[i])); lead = ids[i]; }
+      discardCenter();
+      G.last = null; G.lastBy = null; G.boom = null; G.passed.clear(); G.cur = lead;
+      toast(`${nm(lead)} buang bebas`);
+      return turn();
+    }
+    let i = ids.indexOf(G.cur);
+    do { i = (i + 1) % ids.length; } while (G.done.includes(ids[i]) || G.passed.has(ids[i]));
+    G.cur = ids[i];
+    turn();
+  }
+
+  // bom tidak terbalas: juara = yang sudah habis dulu, lalu pembom, lalu sisanya (kartu paling sedikit dulu); yang dibom kalah
+  function endByBoom() {
+    const { by, victim } = G.boom, ep = epoch;
+    const fin = G.done.filter((x) => x !== victim);
+    const rest = seatIds().filter((x) => x !== victim && x !== by && !fin.includes(x)).sort((a, b) => hands[a].length - hands[b].length);
+    G.done = [...new Set([...fin, by, ...rest, victim])];
+    G.cur = null;
+    stopTurns();
+    persistEnd();
+    toast(`💥 ${nm(G.done[0])} juara · ${nm(victim)} kena bom, dia yang ngocok`);
+    setTimeout(() => ep === epoch && endSession(), 1200);
+  }
+
+  function endSession() {
+    stopTurns();
+    G.lead = G.done[0];
+    react("end", { winner: G.done[0], loser: G.done[G.done.length - 1] });
+    persistEnd();
+    customRows = false;
+    discardCenter();
+    const ep = epoch, hid = ONLINE ? [] : seatIds().filter((id) => id !== "me" && hands[id].length);
+    if (!hid.length) return finishEnd();
+    // momen sisa kartu lawan dibuka dulu sebelum dikumpulkan
+    phase = "reveal";
+    updateUI();
+    setStatus("Sisa kartu dibuka…");
+    toast("Sisa kartu dibuka");
+    hid.forEach((id) => {
+      const a = hands[id], g = geom(id), w = S.wMe * 0.78, n = a.length;
+      const step = n > 1 ? Math.min(w * 0.62, (S.W - w - 16) / (n - 1)) : 0, span = step * (n - 1);
+      const cx = Math.max(w / 2 + 8 + span / 2, Math.min(S.W - w / 2 - 8 - span / 2, g.cx));
+      a.forEach((h, i) => {
+        h.el.style.zIndex = 30 + i;
+        const f = h.el.querySelector(".flip");
+        f.classList.remove("down");
+        f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(90deg) scale(1.1)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 420, delay: i * 40, easing: "ease-in-out", fill: "backwards" });
+        moveTo(h.el, cx + (i - (n - 1) / 2) * step, g.cy, w, 0);
+      });
+    });
+    setTimeout(() => ep === epoch && finishEnd(), 2400);
+  }
+
+  function finishEnd() {
+    phase = "gather";
+    if (!ONLINE) seatIds().forEach((id) => {     // kartu lawan yang sudah terbuka jadi kartu lepas
+      if (id === "me") return;
+      hands[id].forEach((h) => {
+        const w = h.el._w;
+        scat.push({ el: h.el, fx: (parseFloat(h.el.style.left) + w / 2) / S.W, fy: (parseFloat(h.el.style.top) + (w * RATIO) / 2) / S.H });
+      });
+      hands[id] = [];
+    });
+    Object.values(hands).flat().forEach((h) => { h.el.classList.remove("mine", "sel"); h.el.classList.add("gx"); });
+    stage.querySelectorAll(":scope > .pc").forEach((e) => e.classList.add("gx"));
+    gatherLeft = stage.querySelectorAll(":scope > .pc.gx").length;
+    updateUI();
+    setStatus(`Tap kartu · sisa ${gatherLeft}`);
+    G.dealer = G.done[G.done.length - 1];     // yang kalah: mengumpulkan, mengocok, membagi
+    pileCompact = false;                      // tumpukan balik ke sisi pengocok (bukan di tengah)
+    layout();
+    if (ONLINE && G.dealer !== "me") { toast(`${nm(G.dealer)} kalah · dia yang mengumpulkan, mengocok, dan membagi`); return setStatus(`${nm(G.dealer)} mengumpulkan kartu…`); }
+    if (G.dealer === "me") return toast(`Juara: ${G.done.map(nm).join(" › ")} — kamu kalah, kumpulkan kartu`);
+    toast(`${nm(G.dealer)} kalah · dia yang mengumpulkan, mengocok, dan membagi`);
+    setStatus(`${nm(G.dealer)} mengumpulkan kartu…`);
+    autoCollect();
+  }
+
+  const beam = document.createElement("div");
+  beam.id = "beam";
+  stage.insertBefore(beam, stage.children[1]);
+  let beamAng = 0, beamInit = false;
+  function setBeam(id) {
+    Object.entries(zones).forEach(([k, z]) => z.classList.toggle("lit", k === id));
+    if (!id) return beam.classList.remove("on");
+    const g = geom(id), C = centerPos(), dx = g.cx - C.x, dy = g.cy - C.y;
+    const a = (Math.atan2(dy, dx) * 180) / Math.PI;
+    beamAng += ((a - beamAng + 540) % 360) - 180;       // putar lewat sudut terpendek
+    if (!beamInit) { beam.style.transition = "none"; }
+    beam.style.width = Math.hypot(dx, dy) + "px";
+    beam.style.transform = `translate(${C.x}px, ${C.y}px) rotate(${beamAng}deg)`;
+    if (!beamInit) { void beam.offsetWidth; beam.style.transition = ""; beamInit = true; }
+    beam.classList.add("on");
+  }
+
+  function stopTurns() {
+    setBeam(null);
+    btnEnd.disabled = btnPass.disabled = true;
+    Object.values(plates).forEach((p) => p.classList.remove("turn", "passed"));
+  }
+
+  // ---------- simpan lokal (mode komputer): refresh tidak mengulang game ----------
+  const SAVE_KEY = "remi_cpu_save_v1";
+  const pickDealer = () => { const b = seatIds().filter((id) => id !== "me"); return b[Math.floor(Math.random() * b.length)]; };   // pengocok pertama = komputer
+  const clearSave = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} };
+  const putSave = (o) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), n: N, ...o })); } catch (e) {} };
+
+  function savePlay(ov = {}) {
+    if (ONLINE || phase !== "playing") return;
+    const h = {};
+    seatIds().forEach((id) => (h[id] = hands[id].map((x) => x.data)));
+    const rot = (el) => parseFloat(el.style.getPropertyValue("--r")) || 0;
+    const s = scat.map((q) => ({ d: q.el._d, fx: q.fx, fy: q.fy, r: rot(q.el) }));
+    let c = G.center.map((el) => el._d);
+    if (ov.free) {   // kartu tengah akan dibuang ke meja
+      c.forEach((d) => s.push({ d, fx: 0.5 + (Math.random() - 0.5) * 0.14, fy: 0.46 + (Math.random() - 0.5) * 0.06, r: Math.random() * 360 - 180 }));
+      c = [];
+    }
+    putSave({
+      h, c, s, pile: pileN, mr: customRows ? hands.me.map((x) => x.row) : null,
+      cur: ov.cur ?? G.cur,
+      last: ov.free ? null : G.last,
+      lastBy: ov.free ? null : G.lastBy,
+      boom: ov.free ? null : G.boom,
+      passed: ov.free ? [] : [...G.passed],
+      done: G.done, lead: G.lead, dealer: G.dealer, first: G.first,
+    });
+  }
+
+  function persistEnd() {
+    if (ONLINE) return;
+    putSave({ ended: true, first: G.first, lead: G.done[0], dealer: G.done[G.done.length - 1] });
+  }
+
+  function restore() {
+    let sv = null;
+    try { sv = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) {}
+    if (!sv || sv.v !== 1 || sv.n !== NP || Date.now() - sv.t > 864e5) { clearSave(); return false; }
+    try {
+      N = sv.n; PER = Math.floor(52 / N);
+      buildSeats();
+      hands = {}; scat = [];
+      seatIds().forEach((id) => (hands[id] = []));
+      Object.assign(G, { cur: null, last: null, lastBy: null, passed: new Set(), done: [], first: !!sv.first, lead: sv.lead, center: [], dealer: sv.dealer });
+      customRows = false;
+
+      if (sv.ended) {   // sesi selesai: lanjut ke kumpul → kocok → bagi
+        phase = "gather"; gatherLeft = TOTAL; pileCompact = false; shuffleN = 0;
+        setPile(0, true);
+        spawnScatter(newDeck(), false);
+        layout(); refreshCounts(); updateUI();
+        toast("Game dilanjutkan");
+        if (G.dealer === "me") setStatus(`Tap kartu · sisa ${gatherLeft}`);
+        else { setStatus(`${nm(G.dealer)} mengumpulkan kartu…`); autoCollect(); }
+        return true;
+      }
+
+      phase = "playing"; pileCompact = true;
+      const w = S.wMe * 0.78;
+      seatIds().forEach((id) => {
+        const g = geom(id);
+        (sv.h[id] || []).forEach((d, i) => {
+          const el = mkCard(d, g.w, id === "me");
+          if (id === "me") el.classList.add("mine");
+          el.style.zIndex = 10 + i;
+          stage.appendChild(el);
+          hands[id].push({ el, data: d, idx: i });
+        });
+      });
+      if (sv.mr && sv.mr.length === hands.me.length) { hands.me.forEach((x, i) => (x.row = sv.mr[i])); customRows = true; }
+      const C = centerPos(), k = sv.c.length, sp = Math.min(w * 0.55, (S.W - w - 30) / Math.max(1, k - 1));
+      sv.c.forEach((d, i) => {
+        const el = mkCard(d, w, true);
+        place(el, C.x + (i - (k - 1) / 2) * sp, C.y, w);
+        el.style.setProperty("--r", (Math.random() - 0.5) * 8 + "deg");
+        el.style.zIndex = 12 + i;
+        stage.appendChild(el);
+        G.center.push(el);
+      });
+      sv.s.forEach((q) => {
+        const el = mkCard(q.d, w, true);
+        el.style.zIndex = 3;
+        el.style.setProperty("--r", q.r + "deg");
+        stage.appendChild(el);
+        scat.push({ el, fx: q.fx, fy: q.fy });
+      });
+      Object.assign(G, { cur: sv.cur, last: sv.last, lastBy: sv.lastBy, boom: sv.boom || null, passed: new Set(sv.passed), done: sv.done });
+      setPile(sv.pile, true);
+      layout(); refreshCounts(); updateUI();
+      toast("Game dilanjutkan");
+      turn();
+      return true;
+    } catch (e) {
+      console.error("[restore]", e);
+      clearSave();
+      return false;
+    }
+  }
+
+  // ---------- emoji & ekspresi bot ----------
+  const EMOJIS = ["😂", "😎", "😡", "😭"];
+  const bubbles = {}, lastEmo = {};
+  let lastSent = 0;
+  let emoSend = (e) => { showEmoji("me", e); botsReplyTo(e); };   // mode online menimpa ini
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const botList = () => seatIds().filter((x) => x !== "me");
+
+  function clearBubble(seat) { bubbles[seat]?.remove(); delete bubbles[seat]; }
+  function bubble(seat, text, ms, cls = "") {
+    const p = plates[seat];
+    if (!p) return;
+    clearBubble(seat);
+    const x = parseFloat(p.style.left), y = parseFloat(p.style.top), below = seat === "top";
+    const el = document.createElement("div");
+    el.className = "emo " + cls + (below ? " below" : "");
+    el.textContent = text;
+    el.style.left = x + "px";
+    el.style.top = (below ? y + 18 : y - 18) + "px";
+    if (ms) el.style.setProperty("--emo-ms", ms + "ms");
+    stage.appendChild(el);
+    bubbles[seat] = el;
+    if (ms) setTimeout(() => { if (bubbles[seat] === el) clearBubble(seat); }, ms);
+  }
+  const showEmoji = (seat, e) => bubble(seat, e, 2600);
+
+  function sendEmoji(e) {
+    const now = Date.now();
+    if (now - lastSent < 1200) return;
+    lastSent = now;
+    emoSend(e);
+  }
+
+  // tekan badge → 4 emoji muncul, geser jari ke emoji lalu lepas (seperti Mobile Legends)
+  function bindEmoji(badge) {
+    let menu = null, opts = [], hot = -1;
+    const close = () => { menu?.remove(); menu = null; hot = -1; };
+    badge.addEventListener("click", (e) => e.stopPropagation());
+    badge.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      close();
+      badge.setPointerCapture(e.pointerId);
+      const sr = stage.getBoundingClientRect(), br = badge.getBoundingClientRect();
+      const cx = br.left + br.width / 2 - sr.left, cy = br.top + br.height / 2 - sr.top, R = 88;
+      menu = document.createElement("div");
+      menu.className = "emo-menu";
+      opts = EMOJIS.map((em, i) => {
+        const a = ((-66 + i * 44) * Math.PI) / 180;
+        const ox = Math.max(32, Math.min(S.W - 32, cx + R * Math.sin(a))), oy = Math.max(32, cy - R * Math.cos(a));
+        const el = document.createElement("div");
+        el.className = "emo-opt";
+        el.textContent = em;
+        el.style.left = ox + "px"; el.style.top = oy + "px";
+        menu.appendChild(el);
+        return { el, x: sr.left + ox, y: sr.top + oy };
+      });
+      stage.appendChild(menu);
+      buzz(8);
+    });
+    badge.addEventListener("pointermove", (e) => {
+      if (!menu) return;
+      let best = -1, bd = 40;
+      opts.forEach((o, i) => { const d = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (d < bd) { bd = d; best = i; } });
+      if (best !== hot) { hot = best; opts.forEach((o, i) => o.el.classList.toggle("hot", i === best)); if (best >= 0) buzz(6); }
+    });
+    badge.addEventListener("pointerup", () => { const h = hot; close(); if (h >= 0) sendEmoji(EMOJIS[h]); });
+    badge.addEventListener("pointercancel", close);
+  }
+
+  // bot ikut berekspresi (tidak spam: jeda minimal per bot)
+  function botEmote(id, e, delay = 700, force = false) {
+    if (ONLINE || id === "me" || !plates[id]) return;
+    const now = Date.now();
+    if (!force && now - (lastEmo[id] || 0) < 7000) return;
+    lastEmo[id] = now + delay;
+    const ep = epoch;
+    setTimeout(() => { if (ep === epoch && plates[id]) showEmoji(id, e); }, delay);
+  }
+
+  function botsReplyTo(e) {
+    if (ONLINE || Math.random() > 0.6) return;
+    const map = { "😂": ["😂", "😎", "😡"], "😎": ["😡", "😭", "😂"], "😡": ["😡", "😂", "😭"], "😭": ["😂", "😎"] };
+    botEmote(rnd(botList()), rnd(map[e]), 900 + Math.random() * 1400, true);
+  }
+
+  function react(kind, d = {}) {
+    if (ONLINE) return;
+    const others = botList().filter((b) => b !== d.id);
+    if (kind === "boom") {
+      if (Math.random() < 0.6) botEmote(d.id, rnd(["😎", "😂"]), 700);
+      if (Math.random() < 0.8) botEmote(d.victim, rnd(["😡", "😭"]), 1200);
+    } else if (kind === "two") {
+      if (d.id !== "me" && Math.random() < 0.4) botEmote(d.id, "😎", 700);
+      else if (others.length && Math.random() < 0.3) botEmote(rnd(others), "😡", 900);
+    } else if (kind === "pass") {
+      if (d.id === "me") { if (Math.random() < 0.25) botEmote(rnd(botList()), rnd(["😂", "😎"]), 900); }
+      else if (Math.random() < 0.12) botEmote(d.id, "😭", 600);
+      else if (others.length && Math.random() < 0.1) botEmote(rnd(others), "😂", 1000);
+    } else if (kind === "out") {
+      if (d.id !== "me") botEmote(d.id, "😎", 900);
+      else if (Math.random() < 0.6) botEmote(rnd(botList()), rnd(["😭", "😡"]), 1000);
+    } else if (kind === "end") {
+      botEmote(d.loser, rnd(["😭", "😡"]), 900);
+      if (Math.random() < 0.6) botEmote(d.winner, "😎", 1400);
+    }
+  }
+
+  // waktu bot "berpikir": kadang 2-5 detik, lebih sering saat situasi genting
+  let thinkOn = true;
+  try { thinkOn = localStorage.getItem("remi_think") !== "0"; } catch (e) {}
+  const btnThink = $("btnThink");
+  const paintThink = () => { btnThink.classList.toggle("on", thinkOn); btnThink.classList.toggle("off", !thinkOn); };
+  paintThink();
+  btnThink.onclick = () => {
+    thinkOn = !thinkOn;
+    try { localStorage.setItem("remi_think", thinkOn ? "1" : "0"); } catch (e) {}
+    paintThink();
+    toast(thinkOn ? "Mode berpikir bot: aktif" : "Mode berpikir bot: nonaktif, bot langsung main");
+  };
+
+  function thinkMs(id) {
+    if (!thinkOn) return 900 + Math.random() * 400;
+    const n = hands[id].length;
+    const hard = isTwo(G.last) || isBoom(G.last) || n <= 3 || (G.last && G.last.n >= 3);
+    if (Math.random() < (hard ? 0.7 : 0.22)) return 2000 + Math.random() * 3000;
+    return 1100 + Math.random() * 600;
+  }
+
+  // ---------- tahan 3 detik sebelum kartu benar-benar dibuang (bisa dibatalkan) ----------
+  const HOLD_S = 3;
+  function endHold() {
+    const H = hold;
+    if (!H) return null;
+    clearInterval(H.iv);
+    hold = null;
+    btnEnd.classList.remove("cd");
+    btnEnd.innerHTML = H.icon;
+    return H;
+  }
+  function holdPlay(picks, commit) {
+    if (hold) return;
+    const ep = epoch, orig = hands.me.slice(), icon = btnEnd.innerHTML, old = snapMe();
+    picks.sort((a, b) => TL.rv(a.data) - TL.rv(b.data));
+    hands.me = hands.me.filter((h) => !picks.includes(h));
+    hands.me.forEach((h, i) => { h.idx = i; h.el.style.zIndex = 10 + i; });
+    const C0 = centerPos(), w = S.wMe * 0.78, k = picks.length, sp = Math.min(w * 0.55, (S.W - w - 30) / Math.max(1, k - 1));
+    picks.forEach((h, i) => {
+      h.el.classList.remove("mine", "sel");
+      h.el.style.zIndex = 40 + i;
+      throwTo(h.el, C0.x + (i - (k - 1) / 2) * sp, C0.y, w, (Math.random() - 0.5) * 8, i * 45);
+    });
+    relayoutMe(old);
+    refreshCounts();
+    let n = HOLD_S;
+    hold = { picks, orig, icon, iv: null, commit };
+    btnEnd.classList.add("cd");
+    btnEnd.innerHTML = n;
+    btnEnd.disabled = false;
+    btnPass.disabled = true;
+    setStatus("Kartu dibuang · tekan hitungan untuk batal");
+    hold.iv = setInterval(() => {
+      if (ep !== epoch) { endHold(); return; }
+      if (--n > 0) { btnEnd.textContent = n; return; }
+      const H = endHold();
+      if (H) H.commit();
+    }, 1000);
+  }
+  function undoHold() {
+    const H = endHold();
+    if (!H) return;
+    const old = snapMe();
+    H.picks.forEach((h) => {
+      const el = h.el;
+      old.set(h, { x: parseFloat(el.style.left) + el._w / 2, y: parseFloat(el.style.top) + (el._w * RATIO) / 2, r: parseFloat(el.style.getPropertyValue("--r")) || 0 });
+      el.classList.add("mine");
+    });
+    hands.me = H.orig;
+    hands.me.forEach((h, i) => { h.idx = i; });
+    relayoutMe(old);
+    refreshCounts();
+    if (ONLINE) hooks.resume && hooks.resume();
+    else {
+      btnEnd.disabled = false;
+      btnPass.disabled = !G.last;
+      setStatus(G.last ? "Giliranmu · lawan atau lewat" : "Giliranmu · buang bebas");
+    }
+  }
+
+  // ---------- reset ----------
+  function resetAll() {
+    epoch++;
+    endHold();
+    clearSave();
+    customRows = false;
+    Object.keys(bubbles).forEach(clearBubble);
+    Object.assign(G, { cur: null, last: null, lastBy: null, boom: null, passed: new Set(), done: [], first: true, lead: null, center: [], dealer: ONLINE ? "me" : pickDealer() });
+    cancelDrag();
+    stopTurns();
+    stage.querySelectorAll(":scope > .pc").forEach((e) => e.remove());
+    hands = {}; scat = [];
+    shuffleN = 0;
+    deckArr = [];
+    deckEl.style.visibility = "visible";
+    pileCompact = false;
+    applyPilePose(true);
+    phase = "gather";
+    gatherLeft = TOTAL;
+    btnEnd.disabled = true;
+    setPile(0, true);
+    spawnScatter(newDeck(), false);
+    layout();
+    refreshCounts();
+    updateUI();
+    if (G.dealer === "me") setStatus(`Tap kartu · sisa ${gatherLeft}`);
+    else if (!ONLINE) {   // game baru: komputer yang mengumpulkan, mengocok, dan membagi
+      setStatus(`${nm(G.dealer)} mengumpulkan kartu…`);
+      toast(`${nm(G.dealer)} yang mengocok & membagi duluan`);
+      putSave({ ended: true, first: true, dealer: G.dealer });
+      autoCollect();
+    }
+  }
+
+  // ---------- event ----------
+  deckEl.addEventListener("pointerdown", (e) => {
+    if (phase === "shuffle" && G.dealer === "me") { e.preventDefault(); shuffleTap(); }
+    else if (phase === "deal" && pileN > 0) startDrag(e);
+  });
+
+  let noClick = false;
+  stage.addEventListener("pointerdown", (e) => {
+    noClick = false;
+    if (phase !== "playing" || hold) return;
+    const el = e.target.closest(".pc.mine");
+    const h = el && hands.me.find((x) => x.el === el);
+    if (!h) return;
+    const sx = e.clientX, sy = e.clientY, g = geom("me"), r = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    let moved = false;
+    const lift0 = el.classList.contains("sel") ? -10 : 0;
+    const from0 = cardPos(g, hands.me.indexOf(h), hands.me.length);
+    const mv = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 8) return;
+      if (!moved) { moved = true; el.style.transition = "none"; el.style.zIndex = 60; }
+      el.style.transform = `translate(${dx}px, ${dy + lift0}px) rotate(${r}deg) scale(1.08)`;
+      stage.classList.toggle("throwing", from0.y + dy + lift0 < throwY());
+    };
+    const up = (ev) => {
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      stage.classList.remove("throwing");
+      if (!moved) return;
+      noClick = true;
+      const px = from0.x + ev.clientX - sx, py = from0.y + ev.clientY - sy + lift0;
+      if (py < throwY()) return dropToTable(h, px, py, r);
+      const old = snapMe();
+      old.set(h, { x: px, y: py, r });
+      el.style.transition = "none"; el.style.transform = "";
+      moveCard(h, px, py);
+      relayoutMe(old, h);
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  });
+
+  stage.addEventListener("click", (e) => {
+    if (noClick) { noClick = false; return; }
+    if (phase === "gather") {
+      if (G.dealer !== "me") return;
+      const c = e.target.closest(".pc.gx");
+      if (c) { hooks.gathered?.(c); collect(c); }
+    } else if (phase === "playing") {
+      if (hold) return;
+      const c = e.target.closest(".pc.mine");
+      if (c) return c.classList.toggle("sel");
+      // kartu sudah dipilih, tap area kosong di meja (di atas garis buang) = buang
+      // (kartu lain di meja bukan area kosong, jadi tidak bentrok)
+      const selN = hands.me.filter((x) => x.el.classList.contains("sel"));
+      if (selN.length && !e.target.closest(".pc") && e.clientY - stage.getBoundingClientRect().top < throwY()) {
+        if (G.cur !== "me") return toast("Belum giliranmu");
+        if (ONLINE) { if (btnEnd.disabled) return toast("Belum giliranmu"); return btnEnd.click(); }
+        return playSel();
+      }
+      // ketuk di luar area meja (bukan kartu) = batalkan kartu terpilih (hover) di tangan
+      if (hands.me.some((x) => x.el.classList.contains("sel"))) { hands.me.forEach((x) => x.el.classList.remove("sel")); return; }
+      // tap kartu buangan di meja: diacak & dibawa ke atas (untuk menganalisa kartu yang sudah keluar)
+      const hc = e.target.closest(".pc"), it = hc && scat.find((x) => x.el === hc);
+      if (it) {
+        it.fx = 0.5 + (Math.random() - 0.5) * 0.46;
+        it.fy = 0.46 + (Math.random() - 0.5) * 0.2;
+        moveTo(hc, it.fx * S.W, it.fy * S.H, S.wMe * 0.78, Math.random() * 360 - 180);
+        stage.appendChild(hc);
+        buzz(6);
+      }
+    }
+  });
+
+  btnEnd.onclick = () => (hold ? undoHold() : playSel());
+  btnPass.onclick = () => phase === "playing" && G.cur === "me" && G.last && pass("me");
+  btnReset.onclick = resetAll;
+
+  $("seg").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    N = +b.dataset.n;
+    document.querySelectorAll("#seg button").forEach((x) => x.classList.toggle("on", x === b));
+    buildSeats(); layout(); resetAll();
+  };
+
+  // tahan tombol pemain = tampilkan nama; lepas = sembunyi lagi
+  const btnPlayers = $("btnPlayers");
+  function showNames(on) {
+    stage.classList.toggle("names", on);
+    btnPlayers.classList.toggle("hold", on);
+    seatIds().forEach(placePlate);
+  }
+  btnPlayers.addEventListener("pointerdown", (e) => { e.preventDefault(); btnPlayers.setPointerCapture?.(e.pointerId); showNames(true); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => btnPlayers.addEventListener(t, () => showNames(false)));
+
+  $("btnExit").onclick = () => { clearSave(); location.href = "lobby.html"; };
+
+  window.addEventListener("resize", layout);
+
+  dotsEl.innerHTML = "<i></i>".repeat(SHUFFLE_TAPS);
+
+  // ================= MODE ONLINE =================
+  // Server (Cloud Functions) pegang dek, giliran, dan aturan; meja ini hanya menampilkannya.
+  async function startOnline() {
+    const V = "https://www.gstatic.com/firebasejs/10.14.1/";
+    const [{ auth, db, functions }, A, F, C] = await Promise.all([
+      import("./firebase-config.js"), import(V + "firebase-auth.js"),
+      import(V + "firebase-firestore.js"), import(V + "firebase-functions.js"),
+    ]);
+
+    let uid = null, room = null, hand = null, rit = null, liveDoc = null, liveReady = false;
+    let shown = null;               // keadaan yang sudah tampil di layar: { session, seq, ritual }
+    let animating = false, pending = false, leaving = false, failed = false, got = 0, seatKey = "";
+    let seatOf = {}, uidOf = {};
+    const emoSubs = {};
+    emoSend = (e) => {   // kirim lewat dokumen live/emoji_<uid>; pemain lain mendengarkan
+      showEmoji("me", e);
+      F.setDoc(F.doc(db, "rooms", CODE, "live", "emoji_" + uid), { e, n: Date.now() }).catch((err) => console.error("[emoji]", err.code));
+    };
+
+    btnReset.classList.add("hidden");
+    btnThink.classList.add("hidden");
+    document.querySelector(".ttl .demo").textContent = "Room " + CODE;
+    setStatus("Memuat meja…");
+
+    const toData = (id) => { const r = id.slice(0, -1), s = id.slice(-1); return { r, s, red: s === "♥" || s === "♦" }; };
+    const loserUid = (s) => s.done[s.done.length - 1];
+    const broken = (s) => s.seats.length !== room.players.length || s.seats.some((u) => !room.playerUids.includes(u));
+
+    function mkFace(id, w, up) {
+      const el = mkCard(toData(id), w, up);
+      el.dataset.id = id;
+      return el;
+    }
+    function addHand(seat, id, up) {
+      const el = id ? mkFace(id, geom(seat).w, up) : mkCard(null, geom(seat).w);
+      el.style.zIndex = 10 + hands[seat].length;
+      if (seat === "me" && up) el.classList.add("mine");
+      stage.appendChild(el);
+      hands[seat].push({ el, data: id ? toData(id) : null, idx: hands[seat].length });
+    }
+    // isi wajah pada kartu tertutup (posisinya tetap)
+    function reveal(h, id) {
+      const el = mkFace(id, h.el._w, false);
+      el.style.cssText = h.el.style.cssText;
+      h.el.replaceWith(el);
+      h.el = el; h.data = toData(id);
+    }
+    const reindex = (seat) => hands[seat].forEach((h, i) => { h.idx = i; h.el.style.zIndex = 10 + i; });
+
+    // ---------- kursi ----------
+    function setSeats(s) {
+      const key = s.seats.join() + "|" + room.players.map((p) => p.uid + p.name + p.avatar).join();
+      if (key === seatKey) return false;
+      seatKey = key;
+      N = s.seats.length;
+      PER = Math.floor(52 / N);
+      const at = Math.max(0, s.seats.indexOf(uid));
+      const order = s.seats.slice(at).concat(s.seats.slice(0, at));
+      seatOf = {}; uidOf = {};
+      seatIds().forEach((seat, i) => {
+        const u = order[i], p = room.players.find((x) => x.uid === u);
+        seatOf[u] = seat; uidOf[seat] = u;
+        PEOPLE[seat] = { name: u === uid ? "Kamu" : p?.name || "Keluar", av: p?.avatar || "♠" };
+      });
+      buildSeats();
+      s.seats.forEach((u) => {
+        if (u === uid || emoSubs[u]) return;
+        let first = true;
+        emoSubs[u] = F.onSnapshot(F.doc(db, "rooms", CODE, "live", "emoji_" + u), (snap) => {
+          const d = snap.data();
+          if (first) { first = false; return; }   // abaikan emoji lama
+          if (d && EMOJIS.includes(d.e) && seatOf[u]) showEmoji(seatOf[u], d.e);
+        }, () => {});
+      });
+      return true;
+    }
+
+    // ---------- gerakan ke meja ----------
+    function toCenter(picks) {
+      const C0 = centerPos(), w = S.wMe * 0.78, k = picks.length;
+      const sp = Math.min(w * 0.55, (S.W - w - 30) / Math.max(1, k - 1));
+      picks.forEach((h, i) => {
+        h.el.classList.remove("mine", "sel");
+        const f = h.el.querySelector(".flip");
+        if (f.classList.contains("down")) { f.classList.remove("down"); f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 260 }); }
+        h.el.style.zIndex = 12 + i;
+        throwTo(h.el, C0.x + (i - (k - 1) / 2) * sp, C0.y, w, (Math.random() - 0.5) * 8, i * 45);
+        G.center.push(h.el);
+      });
+    }
+    // ambil kartu dari tangan pemain di layar (kartu lawan yang tertutup dibuka di sini)
+    function takeFrom(seat, ids) {
+      const picks = seat === "me" ? hands.me.filter((h) => ids.includes(h.el.dataset.id)) : hands[seat].slice(-ids.length);
+      if (seat !== "me") picks.forEach((h, i) => reveal(h, ids[i]));
+      hands[seat] = hands[seat].filter((h) => !picks.includes(h));
+      reindex(seat);
+      return picks;
+    }
+    function playAnim(seat, ids) {
+      const old = seat === "me" ? snapMe() : null;
+      discardCenter();
+      toCenter(takeFrom(seat, ids));
+      buzz(10);
+      if (old) relayoutMe(old); else layout();
+      refreshCounts();
+    }
+
+    // ---------- giliran & tombol ----------
+    function buttons() {
+      if (hold) return;
+      const s = room?.state;
+      if (!s) return;
+      const over = s.phase === "ended", lost = broken(s), host = room.hostUid === uid, loser = over && loserUid(s) === uid;
+      const mine = !over && !lost && !pending && !animating && phase === "playing" && s.turn === uid;
+      let label = "Buang Kartu", on = mine;
+      if (lost) { on = host; if (host) label = "Bagi Ulang"; }
+      else if (over && loser) { on = failed; if (failed) label = "Bagi Lagi"; }
+      else if (over && host) { on = true; label = "Bagi Langsung"; }
+      btnEnd.title = label;
+      btnEnd.setAttribute("aria-label", label);
+      btnEnd.classList.toggle("deal", label !== "Buang Kartu");
+      btnEnd.disabled = !on;
+      btnPass.disabled = !mine || !s.last;
+    }
+    function showTurn() {
+      const s = room.state, cur = s.turn ? seatOf[s.turn] : null, mine = s.turn === uid;
+      G.cur = cur;
+      G.last = s.last;
+      seatIds().forEach((seat) => {
+        const p = plates[seat];
+        p.dataset.id = seat;
+        p.classList.toggle("turn", seat === cur);
+        p.classList.toggle("passed", s.passed.includes(uidOf[seat]));
+      });
+      setBeam(cur);
+      if (broken(s)) { stopTurns(); setStatus("Ada pemain keluar · host bagi ulang"); }
+      else if (cur) setStatus(mine ? (s.last ? "Giliranmu · lawan atau lewat" : "Giliranmu · buang bebas") : `Giliran ${nm(cur)}`);
+      buttons();
+    }
+
+    // ---------- tampilkan langsung (baru masuk / tertinggal) ----------
+    function rebuild(s) {
+      epoch++;
+      cancelDrag(); stopTurns();
+      stage.querySelectorAll(":scope > .pc").forEach((e) => e.remove());
+      hands = {}; scat = []; G.center = []; G.done = s.done.map((u) => seatOf[u]);
+      G.dealer = seatOf[s.dealer] || "me";
+      phase = "playing"; pileCompact = true;
+      seatIds().forEach((seat) => {
+        hands[seat] = [];
+        if (seat === "me") [...hand.cards].sort((a, b) => TL.rv(toData(a)) - TL.rv(toData(b))).forEach((id) => addHand(seat, id, true));
+        else for (let i = 0; i < s.counts[uidOf[seat]]; i++) addHand(seat, null);
+      });
+      const C0 = centerPos(), w = S.wMe * 0.78, k = s.table.length, sp = Math.min(w * 0.55, (S.W - w - 30) / Math.max(1, k - 1));
+      s.table.forEach((id, i) => {
+        const el = mkFace(id, w, true);
+        place(el, C0.x + (i - (k - 1) / 2) * sp, C0.y, w);
+        el.style.zIndex = 12 + i;
+        stage.appendChild(el);
+        G.center.push(el);
+      });
+      s.discard.filter((id) => !s.table.includes(id)).forEach((id) => {
+        const el = mkFace(id, w, true), fx = 0.43 + Math.random() * 0.14, fy = 0.43 + Math.random() * 0.06;
+        el.style.zIndex = 3;
+        el.style.setProperty("--r", Math.random() * 360 - 180 + "deg");
+        stage.appendChild(el);
+        scat.push({ el, fx, fy });
+      });
+      setPile(TOTAL - s.seats.reduce((a, u) => a + s.counts[u], 0) - s.discard.length, true);
+      layout(); refreshCounts(); updateUI();
+    }
+
+    // ---------- sesi baru: bagi → buka kartu → angka 3 ----------
+    async function dealNew(s) {
+      const dealer = seatOf[s.dealer] || "me", ids = seatIds();
+      const threes = s.threes || {};
+      const mine = [...hand.cards, ...(threes[uid] || [])].sort(() => Math.random() - 0.5);
+      stopTurns();
+      if (phase !== "deal" && phase !== "dealt") {     // belum ada kartu yang dibagi manual
+        epoch++;
+        cancelDrag();
+        stage.querySelectorAll(":scope > .pc").forEach((e) => e.remove());
+        hands = {}; ids.forEach((id) => (hands[id] = []));
+        scat = []; G.center = []; G.dealer = dealer; pileCompact = false;
+        layout(); setPile(TOTAL, true);
+      }
+      G.done = [];
+      const ep = epoch, start = ids.indexOf(dealer), P = pilePos();
+      phase = "autodeal"; updateUI(); refreshCounts(); buttons();
+      setStatus(`${nm(dealer)} membagi kartu…`);
+      for (let i = 0; i < ids.length * PER; i++) {
+        const seat = ids[(start + 1 + i) % ids.length];
+        if (hands[seat].length >= PER) continue;
+        await sleep(75);
+        if (ep !== epoch) return;
+        setPile(pileN - 1);
+        deckArr = [null];
+        dealOne(seat, P.x, P.y);
+      }
+      await sleep(300);
+      if (ep !== epoch) return;
+      hands.me.forEach((h, i) => reveal(h, mine[i]));
+      phase = "dealt"; pileCompact = true; applyPilePose(); updateUI();
+      await sleep(350);
+      if (ep !== epoch) return;
+      hands.me.forEach((h, i) => setTimeout(() => ep === epoch && flipUp(h.el), i * 120));
+      await sleep(hands.me.length * 120 + 450);
+      if (ep !== epoch) return;
+      hands.me.sort((a, b) => TL.rv(a.data) - TL.rv(b.data));
+      reindex("me"); layout();
+      phase = "playing"; updateUI();
+      const lead = seatOf[s.lead];
+      if (s.table.length) {                             // sesi pertama: kumpulkan angka 3
+        setStatus("Mengumpulkan angka 3…");
+        toast(`Semua angka 3 dikumpulkan · ${nm(lead)} pegang 3♦, jalan duluan`);
+        ids.forEach((seat) => {
+          const list = threes[uidOf[seat]] || [];
+          if (list.length) toCenter(takeFrom(seat, list));
+        });
+        layout(); refreshCounts();
+        await sleep(1900);
+        if (ep !== epoch) return;
+        discardCenter();
+      } else toast(`${nm(lead)} juara 1 · jalan duluan`);
+    }
+
+    // ---------- ritual yang kalah, terlihat oleh semua ----------
+    const liveRef = F.doc(db, "rooms", CODE, "live", "ritual");
+    const publish = () => F.setDoc(liveRef, rit).catch((e) => console.error("[ritual]", e.code, e.message));
+    const isDealer = () => room?.state?.phase === "ended" && loserUid(room.state) === uid;
+
+    function enterRitual(s) {
+      shown.ritual = true;
+      got = 0; failed = false; rit = null;
+      seatIds().forEach((seat) => plates[seat].classList.remove("passed"));
+      G.done = s.done.map((u) => seatOf[u]);
+      endSession();
+      if (s.boom) toast(`💥 ${nm(seatOf[s.done[0]])} juara · ${nm(G.dealer)} kena bom, dia yang ngocok`);
+      buttons();
+      applyRitual();
+    }
+
+    // samakan layar dengan catatan ritual (aman dipanggil berulang)
+    function applyRitual() {
+      const s = room?.state;
+      if (!shown?.ritual || !liveReady || s?.phase !== "ended") return;
+      const data = liveDoc?.session === s.session ? liveDoc : null;
+      if (isDealer()) {
+        if (!rit) rit = data ? { ...data } : { session: s.session, g: [], t: 0, d: [] };
+      }
+      const r = isDealer() ? rit : data;
+      if (!r) return;
+      while (phase === "gather" && got < r.g.length) {
+        const all = [...stage.querySelectorAll(":scope > .pc.gx")];
+        const el = all.find((e) => e.dataset.id === r.g[got]) || hands[G.dealer]?.find((h) => !h.el.dataset.id && !h.el._taken)?.el || all[0];
+        got++;
+        if (el) collect(el);
+      }
+      if (phase === "shuffle") {
+        while (shuffleN < r.t) { shuffleN++; riffleAnim(); }
+        updateUI();
+        if (!isDealer()) setStatus(`${nm(G.dealer)} mengocok kartu · ${shuffleN}/${SHUFFLE_TAPS}`);
+        if (shuffleN >= SHUFFLE_TAPS) { phase = "shuffled"; finishShuffle(); }
+      }
+      if (phase === "deal") {
+        const P = pilePos();
+        for (let i = dealtCount(); i < r.d.length; i++) { setPile(pileN - 1); dealOne(seatOf[r.d[i]], P.x, P.y); }
+        updateUI();
+        if (!isDealer()) setStatus(`${nm(G.dealer)} membagi kartu · ${dealtCount()}/${needCount()}`);
+        else if (dealtCount() >= needCount()) hooks.dealt();
+      }
+    }
+
+    hooks.resume = () => showTurn();
+    hooks.gathered = (el) => { if (rit && !el._taken) { got++; rit.g.push(el.dataset.id || "?"); publish(); } };
+    hooks.shuffled = () => { if (rit) { rit.t = shuffleN; publish(); } };
+    hooks.shuffling = () => applyRitual();
+    hooks.dealtOne = (seat) => { if (rit) { rit.d.push(uidOf[seat]); publish(); } };
+    hooks.dealt = () => {
+      if (phase === "dealt") return;
+      phase = "dealt"; updateUI();
+      setStatus("Membagikan…");
+      call("startGame", { roomId: CODE }).then((ok) => { failed = !ok; buttons(); });
+    };
+
+    // ---------- sinkron dengan server ----------
+    function sync() {
+      const s = room?.state;
+      if (!s || !hand || animating) return buttons();
+      if (setSeats(s)) { shown = null; phase = "gather"; layout(); }
+
+      if (!shown || shown.session !== s.session) {
+        if (hand.session !== s.session || (s.seq === 0 && s.phase === "playing" ? false : hand.cards.length !== s.counts[uid])) return;
+        const next = { session: s.session, seq: s.seq, ritual: false };
+        if (s.seq === 0 && s.phase === "playing") {
+          animating = true;
+          shown = next;
+          dealNew(s).finally(() => { animating = false; if (room.state.seq === shown.seq && room.state.session === shown.session) showTurn(); sync(); });
+          return;
+        }
+        rebuild(s);
+        shown = next;
+      } else if (s.seq > shown.seq) {
+        if (s.seq !== shown.seq + 1) { shown = null; return sync(); }
+        const a = s.lastAction, seat = seatOf[a.uid];
+        shown.seq = s.seq;
+        if (a.type === "play") {
+          if (seat === "me" && !a.cards.every((id) => hands.me.some((h) => h.el.dataset.id === id))) { shown = null; return sync(); }
+          playAnim(seat, a.cards);
+          if (!s.counts[a.uid]) toast(s.boom && s.phase === "playing" ? `${nm(seat)} habis · bomnya masih bisa dibalas` : `${nm(seat)} habis · juara ${s.done.indexOf(a.uid) + 1}`);
+          else if (s.boom && s.phase === "playing") toast(`💥 ${nm(seat)} ngebom ${nm(seatOf[s.boom.victim])}`);
+        }
+        if (!s.last && s.phase === "playing") {          // buang bebas: bersihkan tengah meja
+          const ep = epoch;
+          setTimeout(() => {
+            if (ep !== epoch || room.state.seq !== s.seq) return;
+            discardCenter();
+            toast(`${nm(seatOf[s.turn])} buang bebas`);
+          }, a.type === "play" ? 1000 : 0);
+        }
+      } else if (s.seq < shown.seq) return;             // gerakanku belum dikonfirmasi server
+
+      if (s.phase === "ended") {
+        if (broken(s)) return showTurn();
+        if (!shown.ritual) {
+          stopTurns();
+          const ep = epoch, ses = s.session;
+          shown.ritual = "wait";
+          setTimeout(() => { if (ep === epoch && shown?.ritual === "wait" && room.state.session === ses) enterRitual(room.state); }, 1200);
+        }
+        buttons();
+        return applyRitual();
+      }
+      showTurn();
+    }
+
+    // ---------- aksi ----------
+    async function call(name, data) {
+      try {
+        await C.httpsCallable(functions, name)(data);
+        return true;
+      } catch (e) {
+        console.error("[" + name + "]", e.code, e.message);
+        toast(e.message || "Terjadi kesalahan.");
+        return false;
+      }
+    }
+
+    btnEnd.onclick = async () => {
+      if (hold) return undoHold();
+      const s = room?.state;
+      if (!s) return;
+      if (s.phase === "ended" || broken(s)) {
+        if (!broken(s) && loserUid(s) !== uid && !confirm("Bagikan tanpa menunggu yang kalah?")) return;
+        btnEnd.disabled = true;
+        return call("startGame", { roomId: CODE });
+      }
+      const picks = hands.me.filter((h) => h.el.classList.contains("sel"));
+      if (!picks.length) return toast("Pilih kartu dulu");
+      const combo = TL.parse(picks.map((h) => h.data));
+      if (!combo) return toast("Kombinasi tidak valid");
+      if (!TL.beats(combo, s.last)) return toast("Tidak bisa melawan kartu di meja");
+      // langsung gerak di layar, server menyusul
+      const ids = picks.map((h) => h.el.dataset.id).sort((a, b) => TL.rv(toData(a)) - TL.rv(toData(b)));
+      // kartu dibuang ke meja dulu, server baru dikabari setelah 3 detik tanpa dibatalkan
+      holdPlay(picks, async () => {
+        const s2 = room?.state;
+        if (!s2 || !shown) return;
+        pending = true;
+        shown.seq = s2.seq + 1;
+        discardCenter();
+        picks.forEach((h) => G.center.push(h.el));
+        stopTurns(); setStatus("Mengirim…");
+        const ok = await call("playCards", { roomId: CODE, cards: ids });
+        pending = false;
+        if (!ok) shown = null;
+        sync();
+      });
+    };
+    btnPass.onclick = async () => {
+      const s = room?.state;
+      if (!s) return;
+      pending = true;
+      stopTurns(); plates.me.classList.add("passed"); setStatus("Lewat…");
+      const ok = await call("passTurn", { roomId: CODE });
+      pending = false;
+      if (!ok) plates.me.classList.remove("passed");
+      sync();
+    };
+
+    $("btnExit").onclick = async () => {
+      if (!confirm("Keluar dari room?")) return;
+      leaving = true;
+      if (await call("leaveRoom", {})) location.replace("lobby.html");
+      else leaving = false;
+    };
+
+    // ---------- listener ----------
+    A.onAuthStateChanged(auth, (user) => {
+      if (!user) return location.replace("login.html");
+      if (uid) return;
+      uid = user.uid;
+      const fail = (e) => { console.error("[online]", e.code, e); toast("Gagal memuat data: " + e.code); };
+      F.onSnapshot(F.doc(db, "rooms", CODE), (snap) => {
+        if (leaving) return;
+        room = snap.data();
+        if (!room || !room.playerUids.includes(uid)) return location.replace("lobby.html");
+        if (!room.state) return location.replace("room.html?room=" + CODE);
+        sync();
+      }, fail);
+      F.onSnapshot(F.doc(db, "rooms", CODE, "hands", uid), (snap) => { hand = snap.data() || null; sync(); }, fail);
+      F.onSnapshot(liveRef, (snap) => { liveDoc = snap.data() || null; liveReady = true; applyRitual(); }, fail);
+    });
+  }
+
+
+  // ---------- start ----------
+  buildSeats();
+  layout();
+  if (ONLINE) startOnline().catch((e) => { console.error("[online]", e); toast("Gagal memuat mode online"); });
+  else if (!restore()) resetAll();
+  document.fonts?.ready.then(layout);
+})();
+
+  // ---------- tooltip: tahan tombol aksi untuk lihat fungsinya ----------
+  (function () {
+    let tip = null, timer = null, shown = false;
+    const hideTip = () => { clearTimeout(timer); timer = null; if (tip) { tip.remove(); tip = null; } };
+    const fabAt = (x, y) => { const el = document.elementFromPoint(x, y); const b = el && el.closest(".fab"); return b && !b.hidden ? b : null; };
+    function showTip(b) {
+      const text = b.title;
+      if (!text || b.classList.contains("cd")) return;   // saat hitungan batal, tap = batal, tidak perlu tooltip
+      shown = true;
+      tip = document.createElement("div");
+      tip.className = "fab-tip";
+      tip.textContent = text;
+      document.body.appendChild(tip);
+      const r = b.getBoundingClientRect(), w = tip.offsetWidth;
+      tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+      tip.style.top = r.top - tip.offsetHeight - 10 + "px";
+    }
+    document.addEventListener("pointerdown", (e) => {
+      shown = false; hideTip();
+      const b = fabAt(e.clientX, e.clientY);
+      if (b) timer = setTimeout(() => showTip(b), 350);
+    }, true);
+    ["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, hideTip, true));
+    document.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(".fab")) e.preventDefault(); });
+    // tahan lama sampai tooltip muncul = bukan tap, jangan jalankan aksi tombolnya
+    document.addEventListener("click", (e) => {
+      if (shown && e.target.closest && e.target.closest(".fab")) { shown = false; e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+  })();
+</script>
+</body>
+</html>

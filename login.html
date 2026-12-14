@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<script src="lock.js"></script>
+<style>
+  .wrap {
+    min-height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    position: relative;
+  }
+  .login { width: 100%; max-width: 400px; padding: 34px 26px 28px; }
+  .login::before {
+    content: ""; position: absolute; inset: -1px; border-radius: 20px; padding: 1px;
+    background: linear-gradient(135deg, var(--cyan), transparent 40%, transparent 60%, var(--magenta));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    pointer-events: none; opacity: .8;
+  }
+  .brand { text-align: center; margin-bottom: 26px; }
+  .logo {
+    width: 96px; height: 96px; object-fit: contain; display: block; margin: 0 auto 14px;
+    filter: drop-shadow(0 0 18px rgba(25, 242, 255, 0.55)) drop-shadow(0 0 30px rgba(255, 43, 214, 0.35));
+    animation: float 4s ease-in-out infinite;
+  }
+  @keyframes float { 50% { transform: translateY(-6px); } }
+  h1 { font-family: var(--font-head); font-weight: 900; font-size: 42px; letter-spacing: 8px; padding-left: 8px; }
+  .tag { color: var(--muted); margin-top: 6px; font-size: 15px; letter-spacing: 3px; text-transform: uppercase; }
+
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; letter-spacing: 2px; margin: 4px 0; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .label { color: var(--muted); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin: 4px 0 -2px; }
+  .avatars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .av {
+    aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--line);
+    background: rgba(5, 6, 15, 0.6); font-size: 30px; cursor: pointer; color: var(--text);
+    display: flex; align-items: center; justify-content: center; transition: .15s;
+  }
+  .av.red { color: var(--danger); }
+  .av.sel { border-color: var(--cyan); box-shadow: 0 0 18px rgba(25, 242, 255, 0.5); transform: scale(1.06); }
+
+  .err { color: var(--danger); font-size: 15px; text-align: center; min-height: 20px; margin-top: 14px; }
+  .spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: currentColor; border-radius: 50%; animation: r .7s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="card login">
+    <div class="brand">
+      <img class="logo" src="logo.png" alt="Remi" onerror="this.style.display='none'">
+      <h1 class="neon-text">REMI</h1>
+      <p class="tag">Card Arena</p>
+    </div>
+
+    <!-- Langkah 1: pilih cara masuk -->
+    <section id="stepAuth" class="stack">
+      <button id="btnGoogle" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#04050c" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6-6C34.5 5.1 29.600 3 24 3 12.400 3 3 12.400 3 24s9.400 21 21 21c10.500 0 20-7.600 20-21 0-1.300-.2-2.700-.5-4z"/></svg>
+        Masuk dengan Google
+      </button>
+      <div class="divider">ATAU</div>
+      <button id="btnGuest" class="btn btn-ghost">Main sebagai Tamu</button>
+    </section>
+
+    <!-- Langkah 2: nama + avatar -->
+    <section id="stepProfile" class="stack hidden">
+      <div class="label">Nama pemain</div>
+      <input id="inpName" class="input" maxlength="14" placeholder="Nama kamu" autocomplete="off">
+      <div class="label">Pilih avatar</div>
+      <div id="avatars" class="avatars"></div>
+      <button id="btnSave" class="btn btn-primary" style="margin-top:6px">Masuk Lobi</button>
+      <button id="btnOut" class="btn btn-ghost">Keluar / Ganti Akun</button>
+    </section>
+
+    <div id="err" class="err"></div>
+  </main>
+</div>
+
+<script type="module">
+import { auth, db, functions } from "./firebase-config.js";
+import {
+  signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInAnonymously, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+
+const $ = (id) => document.getElementById(id);
+const LOBBY = "lobby.html";
+const AVATARS = ["♠", "♥", "♦", "♣", "🃏", "👑", "⚡", "🔥"];
+let avatar = AVATARS[0];
+let busy = false;
+
+// ---- avatar picker
+AVATARS.forEach((a, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "av" + (a === "♥" || a === "♦" ? " red" : "") + (i === 0 ? " sel" : "");
+  b.textContent = a;
+  b.onclick = () => {
+    avatar = a;
+    document.querySelectorAll(".av").forEach((x) => x.classList.remove("sel"));
+    b.classList.add("sel");
+  };
+  $("avatars").appendChild(b);
+});
+
+const setErr = (m = "") => ($("err").textContent = m);
+const setBusy = (btn, on, label) => {
+  busy = on;
+  btn.disabled = on;
+  btn.innerHTML = on ? '<span class="spin"></span>' : label;
+};
+
+function showProfile(user) {
+  $("stepAuth").classList.add("hidden");
+  $("stepProfile").classList.remove("hidden");
+  if (user.displayName && !$("inpName").value) $("inpName").value = user.displayName.slice(0, 14);
+}
+
+// ---- arahkan user: sudah punya profil -> LOBBY, belum -> form profil
+let routing = false;
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+
+async function route(user) {
+  if (routing) return;
+  routing = true;
+  try {
+    const snap = await withTimeout(getDoc(doc(db, "users", user.uid)), 8000);
+    if (snap.exists() && snap.data().name) return location.replace(LOBBY);
+  } catch (e) {
+    console.error("[route] getDoc gagal:", e.code || e.message, e);
+  }
+  routing = false;
+  showProfile(user);
+}
+
+onAuthStateChanged(auth, (user) => {
+  console.log("[auth] state:", user ? user.uid : "keluar");
+  if (user) route(user);
+});
+
+const failMsg = (e, label) => {
+  console.error("[" + label + "]", e.code || e.message, e);
+  setErr(label + " gagal: " + (e.code || e.message));
+};
+
+// ---- login Google
+$("btnGoogle").onclick = async () => {
+  if (busy) return;
+  setErr();
+  const btn = $("btnGoogle"), old = btn.innerHTML;
+  setBusy(btn, true);
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    console.log("[google] sukses:", cred.user.uid);
+    await route(cred.user);
+  } catch (e) {
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
+      return signInWithRedirect(auth, new GoogleAuthProvider());
+    }
+    if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") failMsg(e, "Login Google");
+  }
+  btn.disabled = false; btn.innerHTML = old; busy = false;
+};
+getRedirectResult(auth).catch((e) => failMsg(e, "Login Google"));
+
+// ---- login tamu
+$("btnGuest").onclick = async () => {
+  if (busy) return;
+  setErr();
+  const btn = $("btnGuest");
+  setBusy(btn, true);
+  try {
+    const cred = await signInAnonymously(auth);
+    console.log("[tamu] sukses:", cred.user.uid);
+    await route(cred.user);
+  } catch (e) {
+    failMsg(e, "Login tamu");
+  }
+  btn.disabled = false; btn.textContent = "Main sebagai Tamu"; busy = false;
+};
+
+// ---- simpan profil lewat Function
+$("btnSave").onclick = async () => {
+  if (busy) return;
+  const name = $("inpName").value.trim();
+  if (name.length < 2) return setErr("Nama minimal 2 karakter.");
+  setErr();
+  const btn = $("btnSave");
+  setBusy(btn, true);
+  try {
+    await httpsCallable(functions, "setProfile")({ name, avatar });
+    location.replace(LOBBY);
+  } catch (e) {
+    console.error("[setProfile]", e.code || e.message, e);
+    setErr((e.code || "error") + ": " + (e.message || "Gagal menyimpan profil."));
+    btn.disabled = false; btn.textContent = "Masuk Lobi"; busy = false;
+  }
+};
+$("btnOut").onclick = async () => {
+  await signOut(auth);
+  location.reload();
+};
+$("inpName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnSave").click(); });
+</script>
+  <div id="devConsoleMount"></div>
+  <script src="devconsole.js"></script>
+</body>
+</html>

@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>Remi · Mode Komputer</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="root.css">
+<link rel="preload" as="image" href="logo.png">
+<script src="lock.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; touch-action: pan-x pan-y; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+
+  .top { display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 4px; position: relative; z-index: 5; }
+  .hdr-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: rgba(16,19,42,.85); color: var(--text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; }
+  .hdr-btn svg { width: 20px; height: 20px; }
+  #btnPlayers { touch-action: none; }
+  #btnPlayers.hold { border-color: var(--cyan); color: var(--cyan); }
+  #btnExit { color: var(--danger); border-color: rgba(255,77,109,.5); }
+  .ttl { flex: 1; min-width: 0; }
+  .ttl h1 { font-family: var(--font-head); font-size: 17px; letter-spacing: 5px; font-weight: 900; }
+  .ttl .demo { color: var(--muted); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+  .status { display: none; text-align: center; font-family: var(--font-head); font-size: 12px; letter-spacing: 1.5px; color: var(--cyan); min-height: 18px; padding: 0 12px; position: relative; z-index: 5; }
+
+  .toast { position: fixed; left: 50%; top: calc(62px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: 90%; padding: 12px 18px; border-radius: 12px; background: #12153a; border: 1px solid var(--cyan); font-size: 16px; font-weight: 600; z-index: 150; text-align: center; animation: toastIn .22s ease-out; transition: opacity .3s; pointer-events: none; }
+  .toast.out { opacity: 0; }
+  .endnote { position: absolute; transform: translateX(-50%); max-width: 72%; padding: 6px 14px; border-radius: 14px; background: rgba(12,15,40,.92); border: 1px solid var(--cyan); font-family: var(--font-head); font-size: 12px; letter-spacing: 1.5px; line-height: 1.4; color: var(--cyan); text-align: center; z-index: 30; pointer-events: none; }
+  .toast.tbl { z-index: 190; }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -8px); } }
+
+  .stage { flex: 1; position: relative; overflow: hidden; }
+  .felt-wrap { position: absolute; inset: 0; pointer-events: none; }
+  .felt { position: absolute; left: 2%; right: 2%; top: 2%; bottom: 3%; border-radius: 40% / 24%; background: radial-gradient(ellipse at 50% 45%, #141a48, #080b22 75%); border: 2px solid rgba(25,242,255,.45); }
+  .felt::after { content: ""; position: absolute; inset: 6%; border-radius: inherit; border: 1px dashed rgba(122,92,255,.3); }
+
+  .pc { position: absolute; width: var(--w); height: calc(var(--w) * 1.4); font-size: calc(var(--w) * .18); transform: translate(0, var(--lift, 0px)) rotate(var(--r, 0deg)); transition: transform .2s ease-out; user-select: none; -webkit-user-select: none; }
+  .flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .flip.down { transform: perspective(700px) rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: .55em; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+  .front { background: linear-gradient(160deg, #fffdf8, #f0e9df); border: 1px solid rgba(228,3,3,.55); color: #14183a; box-shadow: -.5px 0 1px rgba(60,20,20,.45); }
+  .front.red { color: #e40303; }
+  .corner { position: absolute; left: .32em; top: .22em; line-height: 1; text-align: center; font-family: 'Times New Roman', 'Noto Serif', serif; font-weight: 700; font-size: 1.12em; letter-spacing: -.06em; }
+  .corner i { display: block; font-style: normal; font-size: .82em; margin-top: .05em; }
+  .corner.br { left: auto; top: auto; right: .32em; bottom: .22em; transform: rotate(180deg); }
+  .mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3.35em; }
+  .mid.face-card { flex-direction: column; font-family: 'Times New Roman', 'Noto Serif', serif; font-weight: 700; font-size: 1.9em; line-height: 1; }
+  .mid.face-card small { font-size: .55em; margin-top: .1em; }
+  .corner svg { display: block; width: 1.4em; height: .95em; }
+  .mid.joker svg { width: 1.2em; height: 1.2em; }
+  .cback { transform: rotateY(180deg); background: linear-gradient(145deg, #1d1658, #0a0724); border: 1px solid rgba(255,43,214,.6); display: flex; align-items: center; justify-content: center; }
+  .cback::after { content: ""; position: absolute; inset: .35em; border-radius: .35em; border: 1px solid rgba(25,242,255,.35); }
+  .cback { border: none; background: #e40303; }
+  .cback::after { display: none; }
+  .cback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+
+  .mine { cursor: pointer; }
+  .mine.sel { --lift: -10px; }
+  .mine.sel .front { border-color: var(--cyan); border-width: 2px; }
+  .gx { cursor: pointer; }
+  .pc .mid, .pc .corner.br { transition: opacity .3s; }
+  .pc.meld .mid, .pc.meld .corner.br { opacity: 0; }
+  .pc.glow .front { border-color: var(--cyan); border-width: 2px; }
+  .htag { position: absolute; transform: translate(-50%, -50%); padding: 2px 9px; border-radius: 99px; background: var(--cyan); color: #04050c; font-family: var(--font-head); font-size: 11px; font-weight: 900; white-space: nowrap; z-index: 160; pointer-events: none; }
+  .stage.throwing .felt { border-color: var(--cyan); box-shadow: inset 0 0 36px rgba(25,242,255,.28); }
+
+  #deck { position: absolute; z-index: 6; touch-action: none; cursor: pointer; transition: transform .5s cubic-bezier(.3,.7,.2,1); }
+  #deck::after { content: ""; position: absolute; inset: -26px; }
+  #deck .pc { transition: none; }
+  #deck.act { outline: 2px solid rgba(25,242,255,.75); outline-offset: 5px; border-radius: 8px; }
+  .ptag { position: absolute; transition: left .5s, top .5s; transform: translate(-50%, -50%); min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; background: var(--magenta); color: #04050c; font-family: var(--font-head); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; z-index: 7; pointer-events: none; }
+  .dots { position: absolute; display: flex; gap: 5px; transform: translate(-50%, -100%); z-index: 7; pointer-events: none; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--cyan); }
+  .dots i.on { background: var(--cyan); }
+
+  .zone { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed transparent; pointer-events: none; z-index: 2; transition: background .15s, border-color .15s; }
+  .zone.on { border-color: rgba(25,242,255,.4); background: rgba(25,242,255,.05); }
+  .zone.on.hot { border-color: var(--cyan); background: rgba(25,242,255,.16); }
+  #beam { position: absolute; left: 0; top: 0; height: 130px; margin-top: -65px; transform-origin: 0 50%; pointer-events: none; z-index: 1; opacity: 0; transition: transform .55s cubic-bezier(.3,.7,.2,1), width .55s, opacity .3s; background: linear-gradient(90deg, rgba(25,242,255,.34), rgba(25,242,255,.05)); clip-path: polygon(0 46%, 100% 4%, 100% 96%, 0 54%); }
+  #beam.on { opacity: 1; }
+  .zone.lit { background: radial-gradient(circle, rgba(25,242,255,.32), rgba(25,242,255,0) 70%); animation: litp 1.3s ease-in-out infinite alternate; }
+  @keyframes litp { from { opacity: .5; } to { opacity: 1; } }
+
+  .plate { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; padding: 4px 8px 4px 5px; border-radius: 99px; background: rgba(12,15,40,.92); border: 1px solid var(--line); font-size: 14px; font-weight: 600; white-space: nowrap; z-index: 20; pointer-events: none; transition: border-color .2s, color .2s; }
+  .plate .n { max-width: 58px; overflow: hidden; text-overflow: ellipsis; }
+  .plate.drop { border-color: var(--magenta); background: #2a1048; }
+  .plate .a { font-size: 16px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(5,6,15,.8); border: 1px solid var(--line); }
+  .plate .cnt { min-width: 22px; height: 22px; padding: 0 6px; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: var(--cyan); color: #04050c; font-family: var(--font-head); font-size: 11px; font-weight: 900; }
+  .plate .cnt.zero { background: rgba(139,147,196,.25); color: var(--muted); }
+  .plate .pt { display: none; font-family: var(--font-head); font-size: 12px; font-weight: 900; color: var(--muted); }
+  .plate .pt.pos { color: var(--cyan); }
+  .plate .pt.neg { color: var(--danger); }
+  .plate .pt.gold { color: #ffd23f; }
+  .stage.names .plate .pt { display: inline; }
+  .plate.turn { border-color: var(--cyan); color: var(--cyan); }
+  .plate.turn .cnt { outline: 2px solid var(--cyan); outline-offset: 2px; box-shadow: 0 0 14px var(--cyan); }
+  .plate.drop .cnt { background: var(--magenta); }
+  .stage:not(.names) .plate .a, .stage:not(.names) .plate .n { display: none; }
+  .stage:not(.names) .plate { padding: 0; background: none; border-color: transparent; }
+  .pc.mine { touch-action: none; -webkit-touch-callout: none; }
+
+  /* penanda total >= 1000: bintang emas kecil di pojok plate, terlihat semua pemain */
+  .plate .st { display: none; position: absolute; right: -8px; top: -11px; width: 17px; height: 17px; border-radius: 50%; align-items: center; justify-content: center; background: #ffd23f; color: #3a2a00; font-size: 11px; line-height: 1; box-shadow: 0 0 10px rgba(255,210,63,.75); animation: stPop .35s ease-out; }
+  .plate.gold .st { display: flex; }
+  /* nilai ronde yang baru selesai, di plate tiap pemain: plus hijau, minus merah */
+  .plate .rs { display: none; padding: 1px 8px; border-radius: 99px; border: 1.5px solid currentColor; font-family: var(--font-head); font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; animation: stPop .35s ease-out; }
+  .plate.rsd .rs { display: inline-block; }
+  .plate .rs.up { color: #35e08a; background: rgba(53,224,138,.14); }
+  .plate .rs.dn { color: var(--danger); background: rgba(255,77,109,.14); }
+  .plate .rs.zr { color: var(--muted); }
+  .stage.names .plate.gold { border-color: rgba(255,210,63,.75); }
+  @keyframes stPop { from { transform: scale(.3); opacity: 0; } }
+
+  .ckb { position: absolute; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 99px; background: var(--magenta); color: #04050c; font-family: var(--font-head); font-size: 11px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; z-index: 175; pointer-events: none; box-shadow: 0 0 16px rgba(255,60,200,.6); animation: ckbIn .25s ease-out; }
+  .ptb { position: absolute; transform: translate(-50%, -50%); padding: 5px 13px; border-radius: 99px; background: #0b0e28; border: 2px solid var(--cyan); font-family: var(--font-head); font-size: 13px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; z-index: 176; pointer-events: none; animation: ckbIn .25s ease-out; transition: opacity .4s; }
+  .ptb.ok { color: #35e08a; border-color: #35e08a; box-shadow: 0 0 18px rgba(53,224,138,.55); }
+  .ptb.bad { color: var(--danger); border-color: var(--danger); box-shadow: 0 0 18px rgba(255,77,109,.55); }
+  .ptb.out { opacity: 0; }
+  @keyframes ckbIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
+
+  .fab { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: rgba(16,19,42,.92); color: var(--text); cursor: pointer; transition: transform .15s, opacity .2s; }
+  .fab svg { width: 50%; height: 50%; }
+  .fab:active:not(:disabled) { transform: scale(.92); }
+  .fab:disabled { opacity: .35; cursor: not-allowed; }
+  .fab-play { right: 14px; width: 54px; height: 54px; border: none; color: #04050c; background: linear-gradient(135deg, var(--cyan), var(--violet) 60%, var(--magenta)); box-shadow: 0 0 24px rgba(25,242,255,.45); }
+  .fab-play:disabled { box-shadow: none; }
+  .fab.txt { width: auto; min-width: 54px; padding: 0 22px; border-radius: 99px; font-family: var(--font-head); font-size: 15px; font-weight: 900; letter-spacing: 1px; }
+  .fab-eat { left: 14px; width: 54px; height: 54px; color: var(--cyan); border-color: var(--cyan); }
+
+  .fab.cd { font-family: var(--font-head); font-size: 22px; font-weight: 900; }
+  /* tombol nutup / gim */
+  .fab-close { right: 14px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); height: 46px; color: var(--magenta); border-color: var(--magenta); box-shadow: 0 0 18px rgba(255,60,200,.35); }
+  .fab[hidden] { display: none; }
+  .rrow .rn small.tp { color: var(--cyan); }
+
+  /* sheet nilai (muncul dari samping) */
+  .sheet { position: fixed; inset: 0; z-index: 200; visibility: hidden; pointer-events: none; transition: visibility 0s .3s; }
+  .sheet.open { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+  .sheet-bg { position: absolute; inset: 0; background: rgba(2,3,10,.62); opacity: 0; transition: opacity .28s; }
+  .sheet.open .sheet-bg { opacity: 1; }
+  .sheet-box { position: absolute; top: 0; right: 0; bottom: 0; width: min(92vw, 400px); display: flex; flex-direction: column; background: #0b0e28; border-left: 1px solid var(--cyan); box-shadow: -10px 0 40px rgba(0,0,0,.5); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateX(100%); transition: transform .3s cubic-bezier(.3,.7,.2,1); }
+  .sheet.open .sheet-box { transform: none; }
+  .sh-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
+  .sh-head h2 { font-family: var(--font-head); font-size: 15px; letter-spacing: 4px; font-weight: 900; color: var(--cyan); }
+  .sh-scroll { flex: 1; overflow-y: auto; padding: 0 14px; -webkit-overflow-scrolling: touch; }
+  .trow { display: grid; align-items: center; text-align: center; gap: 6px; padding: 9px 0; border-bottom: 1px solid rgba(139,147,196,.15); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .trow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trow .mut { color: var(--muted); font-size: 13px; }
+  .trow.th { position: sticky; top: 0; background: #0b0e28; color: var(--cyan); font-family: var(--font-head); font-size: 12px; letter-spacing: 1px; border-bottom: 1px solid var(--cyan); z-index: 2; }
+  .trow.tt { margin: 0 14px; padding: 12px 0; border-top: 1px solid var(--cyan); border-bottom: none; font-size: 18px; font-weight: 900; }
+  .trow.tt > span:first-child { font-family: var(--font-head); font-size: 11px; letter-spacing: 1px; color: var(--muted); }
+  .neg { color: var(--danger); }
+  .pos { color: var(--cyan); }
+  .gold { color: #ffd23f; }
+  .kg { display: block; font-size: 9px; font-weight: 700; letter-spacing: .5px; color: var(--magenta); }
+  .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 26px 0; }
+  .res { margin: 4px 0 14px; padding: 12px; border-radius: 14px; border: 1px solid var(--cyan); background: rgba(25,242,255,.05); }
+  .res .rt { font-family: var(--font-head); font-size: 12px; letter-spacing: 2px; color: var(--cyan); margin-bottom: 6px; }
+  .rrow { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 6px; align-items: center; text-align: center; padding: 7px 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(139,147,196,.12); }
+  .rrow.rh { color: var(--muted); font-size: 11px; letter-spacing: 1px; font-family: var(--font-head); }
+  .rrow .rn { text-align: left; font-size: 14px; }
+  .rrow .rn small { display: block; color: var(--danger); font-size: 10px; font-weight: 600; }
+  .rrow b { font-size: 17px; font-weight: 900; }
+  .rrow.rhd { align-items: start; border-bottom: 1px solid var(--cyan); }
+  .rrow .cn { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  .rrow .cn small { display: block; margin-top: 2px; color: var(--danger); font-size: 9px; font-weight: 600; line-height: 1.2; white-space: normal; }
+  .rrow .cn small.tp { color: var(--cyan); }
+  .rrow .rl { text-align: left; color: var(--muted); font-family: var(--font-head); font-size: 10px; letter-spacing: 1px; }
+  .rnote { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
+  .rnote b { color: var(--text); }
+  .sh-act { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 14px; }
+  .sbtn { padding: 13px; border-radius: 99px; border: 1px solid var(--line); background: rgba(16,19,42,.9); color: var(--text); font-family: var(--font-head); font-size: 13px; font-weight: 900; letter-spacing: 1px; cursor: pointer; }
+  .sbtn.main { border: none; color: #04050c; background: linear-gradient(135deg, var(--cyan), var(--violet) 60%, var(--magenta)); }
+  .sbtn.ghost { color: var(--muted); font-weight: 700; font-size: 12px; }
+  .sbtn.arm { color: var(--danger); border-color: var(--danger); }
+
+  /* tombol mode berpikir bot */
+  #btnThink .slash { display: none; }
+  #btnThink.on { color: var(--cyan); border-color: var(--cyan); }
+  #btnThink.off { color: var(--muted); }
+  #btnThink.off .slash { display: block; }
+
+  /* emoji: tahan badge jumlah kartu milikmu, geser ke emoji, lepas */
+  .plate[data-id="me"] .cnt { position: relative; pointer-events: auto; cursor: pointer; touch-action: none; }
+  .plate[data-id="me"] .cnt::after { content: ""; position: absolute; inset: -12px; }
+  .emo-menu { position: absolute; inset: 0; z-index: 190; pointer-events: none; }
+  .emo-opt { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(12,15,40,.95); border: 1px solid var(--line); box-shadow: 0 0 14px rgba(25,242,255,.25); transition: scale .08s, border-color .08s, box-shadow .08s; animation: emoIn .06s ease-out backwards; }
+  .emo-opt.hot { scale: 1.35; border-color: var(--cyan); box-shadow: 0 0 22px var(--cyan); }
+  @keyframes emoIn { from { opacity: 0; scale: .7; } }
+  .emo { position: absolute; z-index: 185; transform: translate(-50%, -100%); font-size: 38px; line-height: 1; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); animation: emoPop var(--emo-ms, 2600ms) ease-out forwards; }
+  .emo.below { transform: translate(-50%, 0); }
+  @keyframes emoPop { 0% { opacity: 0; scale: .2; } 12% { opacity: 1; scale: 1.3; } 22% { scale: 1; } 85% { opacity: 1; } 100% { opacity: 0; translate: 0 -16px; } }
+  .emo.think { font-size: 26px; animation: emoThink .9s ease-in-out infinite alternate; }
+  @keyframes emoThink { from { opacity: .45; scale: .9; } to { opacity: 1; scale: 1.1; } }
+
+  /* modal konfirmasi bertema */
+  .cfm { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 24px; visibility: hidden; pointer-events: none; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+  .cfm.open { visibility: visible; pointer-events: auto; opacity: 1; transition-delay: 0s; }
+  .cfm-bg { position: absolute; inset: 0; background: rgba(2,3,10,.72); }
+  .cfm-box { position: relative; width: min(86vw, 340px); padding: 22px 20px 18px; border-radius: 20px; background: #0b0e28; border: 1px solid var(--danger); box-shadow: 0 0 40px rgba(255,77,109,.25); text-align: center; transform: scale(.94); transition: transform .2s; }
+  .cfm.open .cfm-box { transform: none; }
+  .cfm-box h3 { font-family: var(--font-head); font-size: 15px; letter-spacing: 3px; font-weight: 900; color: var(--danger); margin-bottom: 10px; }
+  .cfm-box p { font-size: 15px; line-height: 1.45; color: var(--text); margin-bottom: 18px; }
+  .cfm-act { display: flex; gap: 10px; }
+  .cfm-act .sbtn { flex: 1; }
+  .cfm-act .sbtn.danger { border: none; color: #fff; background: linear-gradient(135deg, #ff4d6d, #c01048); }
+  .fab-tip { position: fixed; z-index: 300; padding: 8px 14px; border-radius: 10px; background: #12153a; border: 1px solid var(--cyan); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px rgba(25,242,255,.3); animation: fabTipIn .15s ease-out; }
+  @keyframes fabTipIn { from { opacity: 0; transform: translateY(4px); } }
+  .fab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="ttl"><h1 class="neon-text">REMI</h1><div class="demo">Mode komputer</div></div>
+  <button id="btnPlayers" class="hdr-btn" title="Tahan untuk menampilkan nama pemain dan total nilai" aria-label="Tampilkan pemain">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.2c2.4.3 4 2.2 4 4.8"/></svg>
+  </button>
+  <button id="btnScore" class="hdr-btn" title="Lihat nilai" aria-label="Lihat nilai">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11"/><path d="M12 20V4"/><path d="M19 20v-7"/><path d="M3 20h18"/></svg>
+  </button>
+  <button id="btnThink" class="hdr-btn on" title="Mode berpikir bot" aria-label="Mode berpikir bot">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 14.5a3.5 3.5 0 0 1-.4-7A5 5 0 0 1 16.8 7a3.8 3.8 0 0 1 .7 7.5z"/><circle cx="6.5" cy="18.2" r="1.1"/><circle cx="4" cy="21" r=".8"/><path class="slash" d="M3 3l18 18"/></svg>
+  </button>
+  <button id="btnReset" class="hdr-btn" title="Ulang" aria-label="Ulang">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+  </button>
+  <button id="btnExit" class="hdr-btn" title="Keluar" aria-label="Keluar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>
+  </button>
+</div>
+<div id="status" class="status"></div>
+
+<div id="stage" class="stage">
+  <div class="felt-wrap"><div class="felt"></div></div>
+  <div id="deck"></div>
+  <div id="dots" class="dots hidden"></div>
+  <div id="pileTag" class="ptag hidden"></div>
+  <div id="hoverTag" class="htag hidden"></div>
+  <div id="endNote" class="endnote hidden"></div>
+</div>
+
+<button id="btnEnd" class="fab fab-play" title="Buang Kartu" aria-label="Buang Kartu" disabled>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="11" width="10" height="9" rx="1.8"/><path d="M12 8V2.8"/><path d="M9 5.6l3-3 3 3"/></svg>
+</button>
+
+<button id="btnClose" class="fab txt fab-close" title="Nutup / Gim" hidden>NUTUP</button>
+
+<button id="btnEat" class="fab fab-eat" title="Makan/Turunkan" aria-label="Makan/Turunkan" disabled>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M5 20h14"/></svg>
+</button>
+
+<div id="sheet" class="sheet" aria-hidden="true">
+  <div class="sheet-bg" data-a="close"></div>
+  <div class="sheet-box">
+    <div class="sh-head">
+      <h2>NILAI</h2>
+      <button class="hdr-btn" data-a="close" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="shScroll" class="sh-scroll"></div>
+    <div id="shTotal" class="trow tt"></div>
+    <div id="shAct" class="sh-act"></div>
+  </div>
+</div>
+
+<div id="confirm" class="cfm" aria-hidden="true">
+  <div class="cfm-bg" id="cfmBg"></div>
+  <div class="cfm-box" role="dialog" aria-modal="true">
+    <h3 id="cfmT"></h3>
+    <p id="cfmP"></p>
+    <div class="cfm-act">
+      <button class="sbtn" id="cfmNo">Batal</button>
+      <button class="sbtn danger" id="cfmYes">Ya</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const endNote = $("endNote"), stage = $("stage"), deckEl = $("deck"), tagEl = $("pileTag"), hoverTag = $("hoverTag"), dotsEl = $("dots");
+  const btnEnd = $("btnEnd"), btnReset = $("btnReset"), btnPlayers = $("btnPlayers"), btnEat = $("btnEat"), btnScore = $("btnScore"), btnClose = $("btnClose");
+  const sheet = $("sheet"), shScroll = $("shScroll"), shTotal = $("shTotal"), shAct = $("shAct");
+
+  const _qp = new URLSearchParams(location.search);
+  const _qn = +_qp.get("n");
+  const CODE = (_qp.get("room") || "").trim().toUpperCase();
+  const ONLINE = !!CODE;
+  let NP = [3, 4].includes(_qn) ? _qn : 4;
+  let PER = NP === 3 ? 9 : 7;
+  let room = null, uid = null, callFn = null, busyCall = false, emoSend = null, refreshUi = null;
+  const broken = (s) => !!room && (s.seats.length !== room.players.length || s.seats.some((u) => !room.playerUids.includes(u)));
+  const TOTAL = 55, SHUFFLE_TAPS = 10, RATIO = 1.4;
+  const SUITS = [{ s: "♠", red: false }, { s: "♥", red: true }, { s: "♦", red: true }, { s: "♣", red: false }];
+  const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  const PEOPLE = {
+    me:    { name: "Kamu", av: "♠" },
+    left:  { name: "Neo",  av: "🔥" },
+    top:   { name: "Zed",  av: "⚡" },
+    right: { name: "Ria",  av: "👑" },
+  };
+  const SAVE_KEY = "remi_cpu_save_v1";
+  const SCORE_KEY = "remi_cpu_score_v1_n" + NP;   // nilai berlanjut, dipisah per mode 3 / 4 pemain
+  const JOKER_PENALTY = 50;   // Joker yang tidak masuk kelompok: -50 per Joker (menggantikan nilai kartunya)
+  const GOAL = 1000;   // total >= 1000: pemain diberi bintang emas di plate (penanda saja, bukan akhir game)
+  const WAIT_TEXT = "Ronde selesai · tap tombol nilai lalu Lanjutkan";
+  const SK = 0.55, MAXROW = 13, ROW = 8, MAXROWS = 3;
+
+  let multi = false, phase = "gather", epoch = 0, pileN = 0, shuffleN = 0, gatherLeft = 0, drag = null, pileLayers = -1;
+  let deckArr = [], hands = {}, plates = {}, zones = {}, scat = [], discEls = [], discData = [], discBy = [], stockMode = false, customRows = false, peekSet = new Set(), melds = {};
+  let lastRes = null, lastVoid = false, lastK = [], lastWhy = "";
+  const S = { W: 0, H: 0, wMe: 64, wOp: 36 };
+  let hold = null, resyncFn = null;   // hold = kartu yang baru dibuang & masih bisa dibatalkan
+  const G = { cur: null, drawn: false, dealer: "me", open: {}, fin: {}, eaten: {}, close: null, te: null, must: false };
+
+  // ---------- nilai berlanjut (localStorage) ----------
+  // SC.r = daftar nilai tiap ronde { id: nilai }, SC.dl = pengocok ronde berikutnya (nilai terendah)
+  let SC = (() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(SCORE_KEY) || "null");
+      if (s && Array.isArray(s.r)) return { r: s.r, dl: s.dl || null, wait: s.wait || null };
+    } catch (e) {}
+    return { r: [], dl: null };
+  })();
+  const saveScore = () => { if (ONLINE) return; try { localStorage.setItem(SCORE_KEY, JSON.stringify(SC)); } catch (e) {} };
+  const fmt = (n) => (n > 0 ? "+" + n : String(n));
+  const cls = (n) => (n < 0 ? "neg" : n > 0 ? "pos" : "");
+  // total berjalan; baris ronde dengan r.k = daftar pemain yang kegites (total direset jadi 0 setelah ronde itu)
+  const tot = (id) => SC.r.reduce((t, r) => (r.k && r.k.includes(id) ? 0 : t + (r[id] || 0)), 0);
+  // nilai kartu: 2-10 = 5, J Q K = 10, A = 15
+  const cardVal = (c) => (c.r === "A" ? 15 : c.r === "J" || c.r === "Q" || c.r === "K" ? 10 : c.r === "JK" ? 0 : 5);
+  // joker di kelompok mengikuti nilai kartu aslinya di kelompok itu
+  const groupVal = (ds) => { const real = ds.find((c) => c.r !== "JK"); return real ? cardVal(real) : 5; };
+  // nilai ronde = kartu turun (plus) - sisa di tangan (minus) - 50 per joker yang nyangkut
+  function calcRound(id) {
+    let meld = 0, hand = 0, jk = 0;
+    (melds[id] || []).forEach((m) => { const ds = m.map((x) => x.data); meld += ds.length * groupVal(ds); });
+    (hands[id] || []).forEach((x) => { if (x.data.r === "JK") jk++; else hand += cardVal(x.data); });
+    return { meld, hand, jk, net: meld - hand - JOKER_PENALTY * jk };
+  }
+  // total + penanda 1000: angka di plate (saat tombol nama ditahan) dan bintang emas di pojok plate
+  function refreshPts() {
+    seatIds().forEach((id) => {
+      const p = plates[id], e = p?.querySelector(".pt");
+      if (!e) return;
+      const t = tot(id), g = t >= GOAL;
+      e.textContent = fmt(t);
+      e.className = "pt " + (g ? "gold" : cls(t));
+      p.classList.toggle("gold", g);
+    });
+  }
+  // sel total di tabel: emas + bintang kalau >= 1000
+  const totCell = (n) => `<span class="${n >= GOAL ? "gold" : cls(n)}">${fmt(n)}${n >= GOAL ? " ★" : ""}</span>`;
+
+  // senter giliran: sorot dari tengah meja ke pemain yang jalan (sama seperti mode Poker)
+  const beam = document.createElement("div");
+  beam.id = "beam";
+  stage.insertBefore(beam, stage.children[1]);
+  let beamAng = 0, beamInit = false;
+  function setBeam(id) {
+    Object.entries(zones).forEach(([k, z]) => z.classList.toggle("lit", k === id));
+    if (!id) return beam.classList.remove("on");
+    const g = geom(id), C = stockPos(), dx = g.cx - C.x, dy = g.cy - C.y;
+    const a = (Math.atan2(dy, dx) * 180) / Math.PI;
+    beamAng += ((a - beamAng + 540) % 360) - 180;
+    if (!beamInit) beam.style.transition = "none";
+    beam.style.width = Math.hypot(dx, dy) + "px";
+    beam.style.transform = `translate(${C.x}px, ${C.y}px) rotate(${beamAng}deg)`;
+    if (!beamInit) { void beam.offsetWidth; beam.style.transition = ""; beamInit = true; }
+    beam.classList.add("on");
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const setStatus = () => {}; // teks status dimatikan (hemat UI)
+  const buzz = (ms) => navigator.vibrate?.(ms);
+  const nm = (id) => PEOPLE[id].name;
+  const seatIds = () => (NP === 3 ? ["me", "right", "left"] : ["me", "right", "top", "left"]);
+  const nextOf = (id) => { const a = seatIds(); return a[(a.indexOf(id) + 1) % a.length]; };
+
+  // ---------- seri (berurutan, sebunga) dan tris (nilai sama, beda bunga) ----------
+  // seri: 2-10 atau J Q K, min 3. A tidak ikut seri. Tris (termasuk A) hanya boleh setelah seri turun.
+  const RV = (r) => (r === "J" ? 11 : r === "Q" ? 12 : r === "K" ? 13 : r === "A" || r === "JK" ? 0 : +r);
+  function findSeri(sel, hand) {
+    if (sel.some((c) => c.s !== sel[0].s || RV(c.r) === 0)) return null;
+    const hs = hand.filter((c) => c.s === sel[0].s && RV(c.r) > 0);
+    let best = null;
+    for (const [mn, mx] of [[2, 10], [11, 13]]) for (let lo = mn; lo <= mx - 2; lo++) for (let hi = lo + 2; hi <= mx; hi++) {
+      if (best && hi - lo <= best.order.length - 1) continue;
+      const at = {}, used = [];
+      let ok = sel.every((c) => { const v = RV(c.r); if (v < lo || v > hi) return false; at[v] = c; return true; });
+      for (let v = lo; ok && v <= hi; v++) {
+        if (at[v]) continue;
+        const h = hs.find((c) => RV(c.r) === v);
+        if (h) { at[v] = h; used.push(h); } else ok = false;
+      }
+      if (ok && used.length >= 2) best = { kind: "seri", sel, used, order: Array.from({ length: hi - lo + 1 }, (_, i) => at[lo + i]) };
+    }
+    return best;
+  }
+  function findTris(sel, hand) {
+    const r = sel[0].r;
+    if (sel.some((c) => c.r !== r) || new Set(sel.map((c) => c.s)).size !== sel.length) return null;
+    const used = hand.filter((c) => c.r === r && !sel.some((x) => x.s === c.s));
+    return used.length >= 2 ? { kind: r === "A" ? "seri" : "tris", sel, used, order: [...sel, ...used] } : null;
+  }
+  function findRun(sel, hand, opened) {
+    if (!sel.length || sel.some((c) => c.r === "JK")) return null;
+    const a = findSeri(sel, hand), b = opened || sel[0].r === "A" ? findTris(sel, hand) : null;
+    return !b ? a : !a ? b : b.used.length > a.used.length ? b : a;
+  }
+  // seri yang sudah ada di tangan (min 3), boleh diturunkan tanpa makan
+  function findHandSeri(hand, prefer) {
+    const segs = [];
+    [...new Set(hand.map((c) => c.s))].forEach((su) => {
+      const byV = {};
+      hand.forEach((c) => { if (c.s === su && RV(c.r) > 0) byV[RV(c.r)] = c; });
+      for (const [mn, mx] of [[2, 10], [11, 13]]) {
+        let cur = [];
+        for (let v = mn; v <= mx + 1; v++) {
+          if (v <= mx && byV[v]) cur.push(byV[v]);
+          else { if (cur.length >= 3) segs.push(cur); cur = []; }
+        }
+      }
+    });
+    return (prefer && segs.find((sg) => sg.includes(prefer))) || segs.sort((x, y) => y.length - x.length)[0] || null;
+  }
+  // pilihan manual: kartu tangan terpilih (H) + kartu meja terpilih (T)
+  function chkSeri(cs) {
+    if (cs.length < 3 || cs.some((c) => c.s !== cs[0].s || RV(c.r) === 0)) return null;
+    const o = [...cs].sort((a, b) => RV(a.r) - RV(b.r)), lo = RV(o[0].r), hi = RV(o[o.length - 1].r);
+    if (o.some((c, i) => RV(c.r) !== lo + i)) return null;
+    return (lo >= 2 && hi <= 10) || (lo >= 11 && hi <= 13) ? o : null;
+  }
+  function chkTris(cs) {
+    if (cs.length < 3 || cs.length > 4 || cs.some((c) => c.r === "JK" || c.r !== cs[0].r)) return null;
+    return new Set(cs.map((c) => c.s)).size === cs.length ? cs : null;
+  }
+  function buildRun(T, H, opened) {
+    if (!T.length || H.length < 2) return null;
+    const all = [...T, ...H], sr = chkSeri(all);
+    if (sr) return { kind: "seri", sel: T, used: H, order: sr };
+    const tr = opened && chkTris(all);
+    return tr ? { kind: "tris", sel: T, used: H, order: tr } : null;
+  }
+  // gabungan makan: semua kartu terpilih (meja T + tangan H) harus terbagi habis jadi seri/tris.
+  // makan awal: minimal ada satu kelompok dengan >=2 kartu tangan + >=1 kartu meja.
+  function solve(T, H, opened) {
+    const all = [...T, ...H];
+    if (!all.length || all.some((c) => c.r === "JK")) return null;
+    const Hs = new Set(H), Ts = new Set(T), grp = [];
+    [...new Set(all.map((c) => c.s))].forEach((su) => {
+      const byV = {};
+      all.forEach((c) => { if (c.s === su && RV(c.r) > 0) byV[RV(c.r)] = c; });
+      for (const [mn, mx] of [[2, 10], [11, 13]]) for (let lo = mn; lo <= mx - 2; lo++) for (let hi = lo + 2; hi <= mx; hi++) {
+        const cs = [];
+        for (let v = lo; v <= hi && byV[v]; v++) cs.push(byV[v]);
+        if (cs.length === hi - lo + 1) grp.push({ kind: "seri", cards: cs });
+      }
+    });
+    RANKS.forEach((r) => {
+      const cs = all.filter((c) => c.r === r);
+      const kd = r === "A" ? "seri" : "tris";   // A A A / A A A A disebut seri
+      if (cs.length === 3) grp.push({ kind: kd, cards: cs });
+      else if (cs.length === 4) { grp.push({ kind: kd, cards: cs }); cs.forEach((_, i) => grp.push({ kind: kd, cards: cs.filter((__, j) => j !== i) })); }
+    });
+    const ok = (gs) => {
+      if (!opened && !gs.some((g) => g.kind === "seri")) return false;
+      if (!T.length) return true;
+      return gs.some((g) => g.cards.some((x) => Ts.has(x)) && g.cards.filter((x) => Hs.has(x)).length >= 2 && (opened || g.kind === "seri"));
+    };
+    const used = new Set(), pick = [];
+    let res = null;
+    const dfs = () => {
+      const c = all.find((x) => !used.has(x));
+      if (!c) { if (ok(pick)) res = pick.slice(); return; }
+      for (const g of grp) {
+        if (!g.cards.includes(c) || g.cards.some((x) => used.has(x))) continue;
+        g.cards.forEach((x) => used.add(x)); pick.push(g);
+        dfs();
+        pick.pop(); g.cards.forEach((x) => used.delete(x));
+        if (res) return;
+      }
+    };
+    dfs();
+    return res;
+  }
+  // tahap akhir (tumpukan habis): joker liar. exact=true: semua kartu terpilih harus habis jadi seri/tris (manual);
+  // exact=false: cari kombinasi dengan nilai terbaik (otomatis): joker yang masuk kelompok sangat diutamakan
+  // karena joker nyangkut kena -50 (menggantikan nilai kartunya). Joker minimal ditemani 1 kartu asli.
+  function solveFinal(cards, opened, exact, only, accept) {
+    const R = cards.filter((c) => c.r !== "JK"), J = cards.filter((c) => c.r === "JK"), grp = [];
+    [...new Set(R.map((c) => c.s))].forEach((su) => {
+      const byV = {};
+      R.forEach((c) => { if (c.s === su && RV(c.r) > 0) byV[RV(c.r)] = c; });
+      for (const [mn, mx] of [[2, 10], [11, 13]]) for (let lo = mn; lo <= mx - 2; lo++) for (let hi = lo + 2; hi <= mx; hi++) {
+        const len = hi - lo + 1, pres = [];
+        for (let v = lo; v <= hi; v++) if (byV[v]) pres.push(byV[v]);
+        if (!pres.length || len - pres.length > J.length) continue;
+        for (let m = 1; m < 1 << pres.length; m++) {
+          const rs = pres.filter((_, i) => m & (1 << i));
+          if (len - rs.length > J.length) continue;
+          grp.push({ kind: "seri", reals: rs, jk: len - rs.length, val: cardVal(rs[0]), slots: Array.from({ length: len }, (_, i) => (rs.includes(byV[lo + i]) ? byV[lo + i] : null)) });
+        }
+      }
+    });
+    RANKS.forEach((r) => {
+      const cs = R.filter((c) => c.r === r);
+      for (let m = 1; m < 1 << cs.length; m++) {
+        const rs = cs.filter((_, i) => m & (1 << i));
+        for (let tot2 = Math.max(3, rs.length); tot2 <= 4; tot2++) {
+          const k = tot2 - rs.length;
+          if (k <= J.length) grp.push({ kind: r === "A" ? "seri" : "tris", reals: rs, jk: k, val: cardVal(rs[0]), slots: [...rs, ...Array(k).fill(null)] });
+        }
+      }
+    });
+    if (only) grp.splice(0, grp.length, ...grp.filter((g) => g.kind === only));
+    const idx = new Map(R.map((c, i) => [c, i])), by = R.map(() => []), used = R.map(() => false), pick = [];
+    grp.forEach((g, gi) => g.reals.forEach((c) => by[idx.get(c)].push(gi)));
+    let best = null, bs = -1, full = false;
+    const leaf = () => {
+      if (!opened && pick.some((g) => g.kind === "tris") && !pick.some((g) => g.kind === "seri")) return;
+      // belum pernah makan/turun seri: Joker tidak boleh masuk kelompok mana pun,
+      // kecuali di penurunan yang sama ada seri asli (tanpa Joker)
+      if (!opened && pick.some((g) => g.jk > 0) && !pick.some((g) => g.kind === "seri" && g.jk === 0)) return;
+      const cnt = pick.reduce((a, g) => a + g.slots.length, 0);
+      if (exact && cnt !== cards.length) return;
+      if (accept && !accept(pick)) return;
+      // kartu asli turun: -v jadi +v (selisih 2v). joker turun: -50 jadi +v (selisih 50+v)
+      const sc = exact ? cnt : pick.reduce((a, g) => a + g.reals.length * 2 * g.val + g.jk * (JOKER_PENALTY + g.val), 0);
+      if (sc > bs) { bs = sc; best = pick.slice(); }
+      if (cnt === cards.length) full = true;
+    };
+    const dfs = (i, jk) => {
+      if (full) return;
+      while (i < R.length && used[i]) i++;
+      if (i === R.length) return leaf();
+      for (const gi of by[i]) {
+        const g = grp[gi];
+        if (jk + g.jk > J.length || g.reals.some((c) => used[idx.get(c)])) continue;
+        g.reals.forEach((c) => (used[idx.get(c)] = true)); pick.push(g);
+        dfs(i + 1, jk + g.jk);
+        pick.pop(); g.reals.forEach((c) => (used[idx.get(c)] = false));
+      }
+      if (!exact) { used[i] = true; dfs(i + 1, jk); used[i] = false; }
+    };
+    dfs(0, 0);
+    if (!best) return exact ? null : [];
+    const pool = [...J];
+    return best.map((g) => ({ kind: g.kind, cards: g.slots.map((c) => c || pool.shift()) }));
+  }
+  // ---------- penutupan (nutup / gim) ----------
+  // nutup = penutup sudah pernah makan; gim = belum pernah makan sama sekali
+  const closeVal = (c) => (c.r === "A" ? 150 : c.r === "JK" ? 500 : c.r === "J" || c.r === "Q" || c.r === "K" ? 100 : 50);
+  const GIM_SERI = 250, GIM_TRIS = 300;
+  const meldKind = (ds) => { const real = ds.filter((c) => c.r !== "JK"); return real.length > 1 && real[0].r !== "A" && real.every((c) => c.r === real[0].r) ? "tris" : "seri"; };
+  // h = kartu tutup; semua sisa kartu tangan harus habis jadi seri/tris
+  function closeWith(id, h) {
+    const rest = hands[id].filter((x) => x !== h).map((x) => x.data), open = !!G.open[id];
+    const laid = (melds[id] || []).map((m) => meldKind(m.map((x) => x.data)));
+    let gs;
+    // sudah makan ATAU sudah menurunkan seri (G.open) = nutup; gim hanya untuk yang belum makan dan belum turun seri
+    if (G.eaten[id] || G.open[id]) { gs = solveFinal(rest, open, true); return gs && { h, gs, gim: null, pts: closeVal(h.data) }; }
+    // gim tris tidak butuh seri lebih dulu
+    if (laid.every((k) => k === "tris") && (gs = solveFinal(rest, true, true, "tris"))) return { h, gs, gim: "tris", pts: GIM_TRIS };
+    // gim: Joker bebas, tidak butuh seri asli; campuran seri + tris dihitung gim seri
+    gs = solveFinal(rest, true, true);
+    return gs && { h, gs, gim: "seri", pts: GIM_SERI };
+  }
+  function bestClose(id, only) {
+    let best = null;
+    (only ? [only] : hands[id] || []).forEach((h) => {
+      const c = closeWith(id, h);
+      if (c && (!best || c.pts > best.pts || (c.pts === best.pts && closeVal(h.data) > closeVal(best.h.data)))) best = c;
+    });
+    return best;
+  }
+  // ---------- makan lalu langsung nutup, denda, check ----------
+  // kelompok yang memuat kartu meja c: minimal 2 kartu dari tangan (Joker ikut dihitung); makan pertama harus seri
+  const eatRule = (c, hs, opened) => (pick) => (opened || pick.some((g) => g.kind === "seri")) && pick.some((g) => g.reals.includes(c) && g.reals.filter((x) => hs.has(x)).length + g.jk >= 2);
+  // makan discData[i] lalu langsung nutup: semua kartu habis jadi seri/tris, sisa tepat 1 kartu tutup
+  function planWin(id, i) {
+    const hd = hands[id].map((x) => x.data), hs = new Set(hd), c = discData[i], open = !!G.open[id];
+    const pool = [...hd, ...discData.slice(i)], last = discData[discData.length - 1];
+    let best = null;
+    pool.forEach((h) => {
+      if (h === c) return;
+      const denda = i === discData.length - 1 && !!discBy[discData.length - 1];   // makan mulai dari kartu terakhir = denda
+      const score = closeVal(h) * (denda ? 2 : 1);
+      if (best && score <= best.score) return;
+      const gs = solveFinal(pool.filter((x) => x !== h), true, true, null, eatRule(c, hs, open));
+      if (!gs) return;
+      const all = gs.flatMap((g) => g.cards);
+      best = { h, score, run: { kind: gs.some((g) => g.kind === "seri") ? "seri" : gs[0].kind, sel: discData.slice(i).filter((x) => all.includes(x)), used: hd.filter((x) => all.includes(x)), groups: gs, order: gs[0].cards } };
+    });
+    return best;
+  }
+  function botWin(id) {
+    let best = null;
+    for (let i = discData.length - 1; i >= 0; i--) {
+      const p = planWin(id, i);
+      if (p && (!best || p.score > best.score)) best = p;
+    }
+    return best;
+  }
+  // check: ada kemungkinan kartu buangan yang bikin bisa nutup.
+  // A = kartu itu kartu terakhir, tutup dari tangan (denda). B = kartu sebelum terakhir, tutup pakai kartu terakhir (tanpa denda).
+  function checkKind(id) {
+    if (!(melds[id] || []).length) return null;
+    const hd = (hands[id] || []).map((x) => x.data), hs = new Set(hd), open = !!G.open[id];
+    if (!hd.length) return null;
+    const gone = new Set([...hd, ...Object.values(melds).flatMap((ms) => ms.flat().map((x) => x.data))].map((c) => c.r + c.s));
+    let A = false, B = false;
+    for (const su of SUITS) for (const r of RANKS) {
+      if (gone.has(r + su.s) || (A && B)) continue;
+      const c = { r, s: su.s, red: su.red };
+      if (!hd.some((x) => x.r === r || x.s === su.s)) continue;
+      const fit = (cs) => !!solveFinal(cs, true, true, null, eatRule(c, hs, open));
+      if (!B) B = fit([...hd, c]);
+      if (!A) A = hd.some((h) => fit([...hd.filter((x) => x !== h), c]));
+    }
+    return A && B ? "CHECK NAKNOK" : A ? "CHECK" : B ? "CHECK 5 KARTU" : null;
+  }
+  const clearCheck = (id) => stage.querySelectorAll(id ? `.ckb[data-id="${id}"]` : ".ckb").forEach((e) => e.remove());
+  function showCheck(id) {
+    clearCheck(id);
+    const t = checkKind(id);
+    if (!t) return;
+    const e = document.createElement("div"), g = geom(id);
+    e.className = "ckb";
+    e.dataset.id = id;
+    e.textContent = t;
+    stage.appendChild(e);
+    const hw = e.offsetWidth / 2 + 6;
+    e.style.left = Math.max(hw, Math.min(S.W - hw, g.plate[0])) + "px";
+    e.style.top = g.plate[1] + (id === "me" ? -26 : 26) + "px";
+    setTimeout(() => e.remove(), 5000);
+  }
+  // penanda nutup (hijau) dan denda (merah) di dekat plate pemain yang bersangkutan, 5 detik
+  function showPT(id, text, kind) {
+    stage.querySelectorAll(`.ptb[data-id="${id}"]`).forEach((e) => e.remove());
+    const e = document.createElement("div"), g = geom(id);
+    e.className = "ptb " + kind;
+    e.dataset.id = id;
+    e.textContent = text;
+    stage.appendChild(e);
+    const hw = e.offsetWidth / 2 + 6;
+    e.style.left = Math.max(hw, Math.min(S.W - hw, g.plate[0])) + "px";
+    e.style.top = g.plate[1] + (id === "me" ? -32 : 32) + "px";
+    setTimeout(() => e.classList.add("out"), 4600);
+    setTimeout(() => e.remove(), 5000);
+  }
+  const tt = (m) => toast(m, true);
+  // Joker dipakai makan: hanya boleh kalau setelah itu langsung bisa nutup
+  async function jokerEat(tb, hd) {
+    const open = !!G.open.me, Hs = new Set(hd), Ts = new Set(tb);
+    const gs = solveFinal([...tb, ...hd], true, true, null, (pick) => (open || pick.some((g) => g.kind === "seri")) && pick.some((g) => g.reals.some((x) => Ts.has(x)) && g.reals.filter((x) => Hs.has(x)).length + g.jk >= 2));
+    if (!gs) return tt("Tidak sah: kartu terpilih harus jadi seri atau tris, min 2 kartu dari tangan");
+    const i0 = Math.min(...tb.map((c) => discData.indexOf(c)));
+    const rest = [...hands.me.map((x) => x.data).filter((c) => !Hs.has(c)), ...discData.slice(i0).filter((c) => !Ts.has(c))];
+    if (!rest.some((h) => solveFinal(rest.filter((x) => x !== h), true, true))) return tt("Joker hanya boleh dipakai makan kalau langsung bisa nutup");
+    const ep = epoch;
+    if (!(await confirmBox("MAKAN PAKAI JOKER?", "Setelah makan kamu harus langsung nutup.", "Ya, makan"))) return;
+    if (ep !== epoch || phase !== "playing" || G.cur !== "me" || G.drawn) return;
+    const jrun = { kind: gs.some((g) => g.kind === "seri") ? "seri" : "tris", sel: tb, used: hd, groups: gs, order: gs[0].cards };
+    if (ONLINE) {
+      holdEat(() => {
+        if (ep !== epoch || phase !== "playing" || G.cur !== "me" || G.drawn) return;
+        clearSel();
+        doEat("me", jrun);
+      });
+      return;
+    }
+    const sn = snapEat();
+    clearSel();
+    G.drawn = true;
+    G.must = true;
+    doEat("me", jrun);
+    btnEnd.disabled = false;
+    myStatus();
+    holdAfterEat(sn);
+  }
+  // setelah makan pakai Joker: buangan berikutnya wajib jadi kartu tutup
+  function mustClose(h) {
+    const c = closeWith("me", h);
+    if (!c) { toast("Harus langsung nutup: kartu itu tidak bisa jadi kartu tutup"); return false; }
+    clearSel(); clearPeek();
+    btnEnd.disabled = true;
+    doClose("me", c);
+    return true;
+  }
+  const closeLabel = (c) => (c.gim ? `Gim ${c.gim} ${c.pts}` : `Nutup +${c.pts}`);
+  function doClose(id, c) {
+    if (ONLINE) return srv("remiClose", { card: c.h.data.id, groups: c.gs.map((g) => g.cards.map((x) => x.id)) });
+    G.close = { by: id, gim: c.gim, pts: c.pts };
+    // denda: kartu terakhir di meja dimakan (bukan dipakai menutup) lalu langsung nutup
+    const t = G.te, d = c.h.data;
+    if (!c.gim && t && t.by && t.by !== id && !(d.r === t.r && d.s === t.s)) G.close.denda = { to: t.by, amt: closeVal(d) };
+    G.must = false;
+    btnEnd.disabled = true;
+    if (c.gs.length) layDown(id, c.gs);
+    doDiscard(id, c.h);
+    clearCheck();
+    showPT(id, closeLabel(G.close), "ok");
+    if (G.close.denda) showPT(G.close.denda.to, `Denda -${G.close.denda.amt}`, "bad");
+    react("close", { id, victim: G.close.denda ? G.close.denda.to : null });
+  }
+  // setelah kartu tutup dibuang
+  function concludeClose() {
+    if (!G.close.gim || G.ate) return startFinal();   // lawan menurunkan kartu yang jadi, sisanya minus
+    // gim sebelum ada yang makan: lawan langsung 0
+    const ep = epoch;
+    phase = "final"; G.cur = null;
+    seatIds().forEach((id) => (G.fin[id] = true));
+    clearSel(); clearPeek(); setBeam(null);
+    btnEnd.disabled = true;
+    updateUI();
+    revealHands();
+    setStatus(`${nm(G.close.by)} gim · pemain lain 0`);
+    savePlay();
+    setTimeout(() => ep === epoch && endGame(), 2200);
+  }
+  const inPlay = () => phase === "playing" || phase === "final";
+  const selected = () => (hands.me || []).filter((x) => x.el.classList.contains("sel"));
+  // multi = 2 kartu atau lebih terpilih (cukup tap satu-satu, tanpa tahan lama); Makan aktif hanya saat itu
+  const updateEat = () => { multi = selected().length > 1; btnEat.disabled = !(((phase === "playing" && G.cur === "me") || (phase === "final" && !G.fin.me)) && multi); };
+  function clearSel() { (hands.me || []).forEach((x) => x.el.classList.remove("sel")); updateEat(); }
+  const myStatus = () => setStatus(G.must ? "Wajib nutup · pilih kartu tutup" : G.drawn ? "Pilih kartu lalu Buang" : "Giliranmu · ambil tumpukan atau makan");
+
+  // atTable=true: toast muncul di bawah tumpukan kartu meja (dipakai untuk pesan gagal makan), bukan di atas layar
+  function toast(msg) {
+    const atTable = true;   // semua toast di tengah, di bawah tumpukan kartu
+    document.querySelector(".toast")?.remove();
+    const t = document.createElement("div");
+    t.className = "toast" + (atTable ? " tbl" : "");
+    t.textContent = msg;
+    if (atTable) {
+      const T = stockPos(), r = stage.getBoundingClientRect();
+      t.style.top = r.top + T.y + (S.wMe * RATIO * SK) / 2 + 14 + "px";
+    }
+    document.body.appendChild(t);
+    setTimeout(() => t.classList.add("out"), 1900);
+    setTimeout(() => t.remove(), 2250);
+  }
+
+  function newDeck() {
+    const d = [];
+    SUITS.forEach((su) => RANKS.forEach((r) => d.push({ r, s: su.s, red: su.red })));
+    for (let i = 0; i < 3; i++) d.push({ r: "JK", s: "★", red: true });
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d;
+  }
+
+  // gambar Joker (badut): topi 3 ujung berlonceng; versi besar ditambah muka dan kerah
+  const JK_HAT = '<path d="M14 36C13 27 8 24 6 29C6 17 17 16 23 24C24 13 28 8 32 8C36 8 40 13 41 24C47 16 58 17 58 29C56 24 51 27 50 36Z" fill="currentColor"/><g fill="#ffd23f"><circle cx="6" cy="30" r="4"/><circle cx="32" cy="8" r="4"/><circle cx="58" cy="30" r="4"/></g>';
+  const JK_ICON = `<svg viewBox="0 0 64 42" aria-label="Joker">${JK_HAT}</svg>`;
+  const JK_FACE = `<svg viewBox="0 0 64 64" aria-label="Joker">${JK_HAT}<circle cx="32" cy="44" r="12" fill="#fff" stroke="currentColor" stroke-width="1.4"/><g fill="#11163a"><circle cx="27.5" cy="41" r="1.7"/><circle cx="36.5" cy="41" r="1.7"/></g><circle cx="32" cy="45" r="2.8" fill="#ff4d6d"/><path d="M25 48.5Q32 56 39 48.5" fill="none" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/><path d="M17 55L25 54L28 62L32 55L36 62L39 54L47 55L42 60H22Z" fill="currentColor"/></svg>`;
+
+  function mkCard(data, w, faceUp) {
+    const el = document.createElement("div");
+    el.className = "pc";
+    el._w = w;
+    el._d = data;
+    el.style.setProperty("--w", w + "px");
+    const isFace = data && ["J", "Q", "K"].includes(data.r);
+    const isJk = data && data.r === "JK";
+    const corner = data ? (isJk ? JK_ICON : `${data.r}<i>${data.s}&#xFE0E;</i>`) : "";
+    const mid = data ? (isJk ? JK_FACE : isFace ? `${data.r}<small>${data.s}&#xFE0E;</small>` : data.s + "&#xFE0E;") : "";
+    const front = data ? `
+      <div class="face front ${data.red ? "red" : ""}">
+        <div class="corner">${corner}</div>
+        <div class="mid ${isJk ? "joker" : isFace ? "face-card" : ""}">${mid}</div>
+        <div class="corner br">${corner}</div>
+      </div>` : "";
+    el.innerHTML = `<div class="flip ${faceUp && data ? "" : "down"}">${front}<div class="face cback"><img src="logo.png" alt="" onerror="this.remove()"></div></div>`;
+    return el;
+  }
+  const place = (el, x, y, w) => {
+    el._w = w;
+    el.style.left = x - w / 2 + "px";
+    el.style.top = y - (w * RATIO) / 2 + "px";
+    el.style.setProperty("--w", w + "px");
+  };
+
+  const pilePos = () => {
+    const d = G.dealer;
+    if (!d || d === "me") return { x: S.W / 2, y: S.H * 0.64 };
+    const g = geom(d), cx = S.W / 2, cy = S.H * 0.46;
+    return { x: g.cx + (cx - g.cx) * 0.45, y: g.cy + (cy - g.cy) * 0.45 };
+  };
+  const stockPos = () => ({ x: S.W / 2, y: S.H * 0.46 });
+  const discW = () => S.wMe * 0.55;
+  const meldW = () => S.wMe * 0.55;
+  function meldPos(id, mi, ci, n) {
+    const w = meldW(), st = w * 0.3, gap = w * 0.62, g = geom(id);
+    let x = 8 + w / 2 + ci * st, y;
+    if (id === "me") y = g.plate[1] - mi * gap;
+    else if (id === "top") { x = S.W / 2 + 64 + w / 2 + ci * st; y = g.plate[1] + 8 + mi * gap; }
+    else y = g.plate[1] + 112 + mi * gap;
+    if (id === "right") x = S.W - 8 - w / 2 - (n - 1 - ci) * st;
+    return { x, y };
+  }
+  function discSlot(k) {
+    const a0 = S.W * 0.24, b0 = S.H * 0.14, step = discW() * 0.36, D = Math.PI / 180;
+    const path = (f) => {
+      const a = a0 * f, b = b0 * f, rx = a * 0.8, ry = b * 0.48, hx = a - rx, hy = b - ry;
+      const arc = (D * 90) * Math.sqrt((rx * rx + ry * ry) / 2);
+      const curve = (ox, oy, p0) => ({
+        len: arc,
+        at: (t) => {
+          const ph = (p0 + 90 * t) * D;
+          return [ox + rx * Math.cos(ph), oy + ry * Math.sin(ph), Math.atan2(ry * Math.cos(ph), -rx * Math.sin(ph)) / D];
+        },
+      });
+      const seg = [
+        { len: hx, at: (t) => [t * hx, -b, 0] },
+        curve(hx, -hy, -90),
+        { len: 2 * hy, at: (t) => [a, -hy + t * 2 * hy, 90] },
+        curve(hx, hy, 0),
+        { len: 2 * hx, at: (t) => [hx - t * 2 * hx, b, 180] },
+        curve(-hx, hy, 90),
+        { len: 2 * hy, at: (t) => [-a, hy - t * 2 * hy, 270] },
+        curve(-hx, -hy, 180),
+        { len: hx, at: (t) => [-hx + t * hx, -b, 0] },
+      ];
+      return { seg, P: seg.reduce((q, g) => q + g.len, 0) };
+    };
+    const P0 = path(1).P, lap = Math.floor((k * step) / P0), f = 1 - 0.14 * lap;
+    const { seg, P } = path(f);
+    let s = (((k * step - lap * P0) / P0) * P) % P;
+    for (const g of seg) {
+      if (s <= g.len || g === seg[seg.length - 1]) {
+        const [x, y, rot] = g.at(g.len ? Math.min(1, s / g.len) : 0);
+        return { x: S.W / 2 + x, y: S.H * 0.46 + y, rot };
+      }
+      s -= g.len;
+    }
+  }
+  function updateHover() {
+    const n = peekSet.size, T = stockPos();
+    hoverTag.textContent = n + " kartu";
+    hoverTag.style.left = T.x + "px";
+    hoverTag.style.top = T.y - (S.wMe * RATIO * SK) / 2 - 16 + "px";
+    hoverTag.classList.toggle("hidden", !n);
+    updateEat();
+  }
+  // teks status akhir ronde: di bawah tumpukan kartu meja, bukan di atas layar
+  function placeEndNote() {
+    const T = stockPos();
+    endNote.style.left = T.x + "px";
+    endNote.style.top = T.y + (S.wMe * RATIO * SK) / 2 + 14 + "px";
+  }
+  function showEndNote(t) {
+    endNote.textContent = t || "";
+    endNote.classList.toggle("hidden", !t);
+    if (t) { setStatus(""); placeEndNote(); }
+  }
+  // nilai bersih ronde yang baru selesai tampil di plate tiap pemain sampai "Lanjutkan"
+  function showRound(row) {
+    seatIds().forEach((id) => {
+      const p = plates[id], e = p?.querySelector(".rs");
+      if (!e) return;
+      const n = row[id] || 0;
+      e.textContent = fmt(n);
+      e.className = "rs " + (n > 0 ? "up" : n < 0 ? "dn" : "zr");
+      p.classList.add("rsd");
+      placePlate(id);
+    });
+  }
+  function hideRound() {
+    seatIds().forEach((id) => { plates[id]?.classList.remove("rsd"); placePlate(id); });
+  }
+  const zoneR = () => Math.max(80, S.wMe * 1.5);
+
+  function applyPilePose(instant) {
+    const P = pilePos(), T = stockMode ? stockPos() : P;
+    if (instant) deckEl.style.transition = "none";
+    deckEl.style.transform = stockMode ? `translate(${T.x - P.x}px, ${T.y - P.y}px) scale(${SK})` : "";
+    tagEl.style.left = T.x + (stockMode ? 0 : S.wMe / 2 - 2) + "px";
+    tagEl.style.top = T.y + (stockMode ? 0 : (S.wMe * RATIO) / 2 - 2) + "px";
+    if (instant) { void deckEl.offsetWidth; deckEl.style.transition = ""; }
+  }
+
+  function geom(id) {
+    const { W, H, wMe, wOp } = S;
+    const off = 24 + wOp * 0.7;
+    const opp = { w: wOp, id };
+    switch (id) {
+      case "me":    return { me: true, cx: W / 2, cy: H * 0.87, bottom: H * 0.885, R: wMe * 2.2, ang: 7.5, step: wMe * 0.4, w: wMe, plate: [W / 2, Math.max(H * 0.5, H * 0.885 - (meRows() - 1) * wMe * 0.4 - (wMe * RATIO) / 2 - 26)] };
+      case "top":   return { ...opp, cx: W / 2,    cy: Math.max(22, H * 0.04) + off, plate: [W / 2,    Math.max(22, H * 0.04)] };
+      case "left":  return { ...opp, cx: W * 0.13, cy: H * 0.30 + off,               plate: [W * 0.13, H * 0.30] };
+      case "right": return { ...opp, cx: W * 0.87, cy: H * 0.30 + off,               plate: [W * 0.87, H * 0.30] };
+    }
+  }
+  const rowCap = (n) => Math.max(ROW, Math.ceil(n / MAXROWS));
+  const throwY = () => S.H * 0.6;
+  const meRows = () => {
+    const A = hands.me || [];
+    if (!A.length) return 1;
+    if (customRows && A.every((x) => x.row !== undefined)) return new Set(A.map((x) => x.row)).size;
+    return Math.max(1, Math.ceil(A.length / rowCap(A.length)));
+  };
+  function cardPos(g, i, n = PER) {
+    if (g.me) {
+      const A = hands.me || [], it = A[i];
+      let rows, row, col, inRow;
+      if (customRows && it && A.every((x) => x.row !== undefined)) {
+        const rs = [...new Set(A.map((x) => x.row))].sort((x, y) => x - y);
+        const same = A.filter((x) => x.row === it.row);
+        rows = rs.length; row = rs.indexOf(it.row); col = same.indexOf(it); inRow = same.length;
+      } else {
+        const cap = rowCap(n);
+        rows = Math.max(1, Math.ceil(n / cap)); row = Math.floor(i / cap); col = i % cap;
+        inRow = Math.min(cap, n - row * cap);
+      }
+      const a = (col - (inRow - 1) / 2) * g.ang, rad = (a * Math.PI) / 180;
+      return {
+        x: g.cx + g.R * Math.sin(rad),
+        y: g.bottom - row * g.step + g.R * (1 - Math.cos(rad)),
+        rot: a,
+        z: 10 + (rows - 1 - row) * 16 + col,
+      };
+    }
+    if (phase === "final" || phase === "ended") {   // tumpukan habis: kartu sisa lawan dibuka dan dibentangkan (maks 5 per baris)
+      const len = (hands[g.id] || []).length, cap = 5, row = Math.floor(i / cap), col = i % cap;
+      const st = g.w * 0.5, tw = (Math.min(len, cap) - 1) * st, half = tw / 2 + g.w / 2 + 4;
+      let cx = g.id === "top" ? g.cx - 30 : g.cx;
+      cx = Math.max(half, Math.min(S.W - half, cx));
+      return { x: cx - tw / 2 + col * st, y: g.cy + row * g.w * RATIO * 0.5, rot: 0, z: 130 + i };
+    }
+    const k = Math.min(i, 4);
+    return { x: g.cx + k * 2, y: g.cy - k * 2, rot: 0, z: 10 + i };
+  }
+
+  function moveCard(h, px, py) {
+    const g = geom("me"), A = hands.me, n = A.length;
+    const pos = new Map(A.map((x, i) => [x, cardPos(g, i, n)]));
+    const rowOf = new Map();
+    const manual = customRows && A.every((x) => x.row !== undefined);
+    A.forEach((x, i) => rowOf.set(x, manual ? x.row : Math.floor(i / rowCap(n))));
+    const others = A.filter((x) => x !== h);
+    if (!others.length) return;
+    let best = others[0], bd = Infinity;
+    others.forEach((o) => { const q = pos.get(o), d = Math.hypot(q.x - px, q.y - py); if (d < bd) { bd = d; best = o; } });
+    let t = rowOf.get(best);
+    const topY = Math.min(...others.map((o) => pos.get(o).y));
+    const rowCount = new Set(others.map((o) => rowOf.get(o))).size;
+    if (py < topY - g.step * 0.6 && rowCount < MAXROWS) t = Math.max(...others.map((o) => rowOf.get(o))) + 1;
+    const same = others.filter((o) => rowOf.get(o) === t);
+    if (rowOf.get(h) !== t && same.length >= MAXROW) return toast(`Maksimal ${MAXROW} kartu per baris`);
+    const ins = same.filter((o) => pos.get(o).x < px).length;
+    A.splice(A.indexOf(h), 1);
+    let base = A.findIndex((o) => rowOf.get(o) === t);
+    if (base < 0) base = A.length;
+    A.splice(base + ins, 0, h);
+    if (customRows || rowOf.get(h) !== t) {
+      A.forEach((x) => (x.row = x === h ? t : rowOf.get(x)));
+      customRows = true;
+    }
+    A.forEach((x, i) => { x.idx = i; x.el.style.zIndex = 10 + i; });
+  }
+
+  const snapMe = () => new Map((hands.me || []).map((h) => [h, {
+    x: parseFloat(h.el.style.left) + h.el._w / 2,
+    y: parseFloat(h.el.style.top) + (h.el._w * RATIO) / 2,
+    r: parseFloat(h.el.style.getPropertyValue("--r")) || 0,
+  }]));
+
+  function glideHand(old, dragged) {
+    (hands.me || []).forEach((h) => {
+      const o = old.get(h);
+      if (!o) return;
+      const nx = parseFloat(h.el.style.left) + h.el._w / 2, ny = parseFloat(h.el.style.top) + (h.el._w * RATIO) / 2;
+      const nr = parseFloat(h.el.style.getPropertyValue("--r")) || 0;
+      const dx = o.x - nx, dy = o.y - ny;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(o.r - nr) < 0.5) return;
+      const lift = h.el.classList.contains("sel") ? -10 : 0, big = h === dragged;
+      h.el.animate([
+        { transform: `translate(${dx}px, ${dy + lift}px) rotate(${o.r}deg) scale(${big ? 1.1 : 1})` },
+        { transform: `translate(0px, ${lift}px) rotate(${nr}deg) scale(1)` },
+      ], { duration: big ? 420 : 320, easing: "cubic-bezier(.22,1.25,.36,1)" });
+    });
+  }
+
+  function relayoutMe(old, dragged) {
+    const A = hands.me || [];
+    A.forEach((h) => (h.el.style.transition = "none"));
+    layout();
+    glideHand(old, dragged);
+    setTimeout(() => A.forEach((h) => (h.el.style.transition = "")), 460);
+  }
+
+  function moveTo(el, x, y, w, r) {
+    const ow = el._w, ox = parseFloat(el.style.left) + ow / 2, oy = parseFloat(el.style.top) + (ow * RATIO) / 2;
+    const or = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    place(el, x, y, w);
+    el.style.setProperty("--r", r + "deg");
+    el.animate([
+      { transform: `translate(${ox - x}px, ${oy - y}px) rotate(${or}deg) scale(${ow / w})` },
+      { transform: `translate(0px, 0px) rotate(${r}deg) scale(1)` },
+    ], { duration: 300, easing: "cubic-bezier(.25,.8,.3,1)" });
+  }
+
+  function placePlate(id) {
+    const p = plates[id]; if (!p) return;
+    const g = geom(id), hw = p.offsetWidth / 2 + 6;
+    p.style.left = Math.max(hw, Math.min(S.W - hw, g.plate[0])) + "px";
+    p.style.top = g.plate[1] + "px";
+  }
+
+  function layout() {
+    const r = stage.getBoundingClientRect();
+    S.W = r.width; S.H = r.height;
+    S.wMe = Math.max(50, Math.min(72, S.W * 0.17));
+    S.wOp = S.wMe * 0.58;
+
+    const P = pilePos();
+    deckEl.style.width = S.wMe + "px";
+    deckEl.style.height = S.wMe * RATIO + "px";
+    deckEl.style.left = P.x - S.wMe / 2 + "px";
+    deckEl.style.top = P.y - (S.wMe * RATIO) / 2 + "px";
+    [...deckEl.children].forEach((c) => c.style.setProperty("--w", S.wMe + "px"));
+    applyPilePose(true);
+    dotsEl.style.left = P.x + "px";
+    dotsEl.style.top = P.y - (S.wMe * RATIO) / 2 - 12 + "px";
+
+    const R = zoneR();
+    seatIds().forEach((id) => {
+      const g = geom(id), p = plates[id], z = zones[id];
+      if (p) placePlate(id);
+      if (z) { z.style.width = z.style.height = R * 2 + "px"; z.style.left = g.cx + "px"; z.style.top = g.cy + "px"; }
+      (hands[id] || []).forEach((h) => {
+        const pos = cardPos(g, h.idx, phase === "playing" ? hands[id].length : PER);
+        place(h.el, pos.x, pos.y, g.w);
+        h.el.style.setProperty("--r", pos.rot + "deg");
+        h.el.style.zIndex = pos.z;
+      });
+    });
+    Object.entries(melds).forEach(([id, ms]) => ms.forEach((m, mi) => m.forEach((c, ci) => {
+      const q = meldPos(id, mi, ci, m.length);
+      place(c.el, q.x, q.y, meldW());
+      c.el.style.setProperty("--r", "0deg");
+      c.el.style.zIndex = 45 + (id === "me" ? -mi : mi) * 12 + ci;
+    })));
+    scat.forEach((s) => place(s.el, s.fx * S.W, s.fy * S.H, S.wMe * 0.78));
+    discEls.forEach((s, k) => {
+      const p = discSlot(k);
+      place(s.el, p.x, p.y, discW());
+      s.el.style.setProperty("--r", p.rot + "deg");
+      s.el.style.zIndex = 3 + k;
+    });
+    placeEndNote();
+    updateHover();
+    if (G.cur && phase === "playing") setBeam(G.cur);
+  }
+
+  function setPile(n, force) {
+    pileN = n;
+    const L = n <= 0 ? 0 : Math.min(6, 1 + Math.floor(n / 9));
+    if (L !== pileLayers || force) {
+      deckEl.innerHTML = "";
+      for (let i = 0; i < L; i++) {
+        const c = mkCard(null, S.wMe);
+        c.style.left = "0px"; c.style.top = "0px";
+        c.style.transform = `translate(${-i * 0.5}px, ${-i * 0.7}px)`;
+        deckEl.appendChild(c);
+      }
+      pileLayers = L;
+    }
+    updateUI();
+  }
+
+  function updateUI() {
+    const sh = phase === "shuffle" || phase === "shuffled";
+    const t = pileN > 0 && !sh ? String(pileN) : "";
+    tagEl.textContent = t;
+    tagEl.classList.toggle("hidden", !t);
+    dotsEl.classList.toggle("hidden", !sh);
+    [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i < shuffleN));
+    const live = (G.dealer === "me" && (phase === "shuffle" || (phase === "deal" && pileN > 0))) ||
+      (phase === "playing" && G.cur === "me" && !G.drawn && deckArr.length > 0);
+    deckEl.classList.toggle("act", live);
+    deckEl.style.pointerEvents = live ? "auto" : "none";
+    seatIds().forEach((id) => zones[id]?.classList.toggle("on", phase === "deal" && (hands[id] || []).length < PER));
+    updateEat();
+    const cl = phase === "playing" && G.cur === "me" && G.drawn && !G.close && !hold ? bestClose("me") : null;
+    btnClose.hidden = !cl;
+    if (cl) btnClose.textContent = cl.gim ? "GIM" : "NUTUP";
+  }
+
+  function refreshCounts() {
+    seatIds().forEach((id) => {
+      const n = (hands[id] || []).length;
+      const b = plates[id]?.querySelector(".cnt");
+      if (b) { b.textContent = n; b.classList.toggle("zero", n === 0); }
+    });
+  }
+
+  function buildSeats() {
+    Object.keys(bubbles).forEach(clearBubble);
+    Object.values(plates).forEach((p) => p.remove());
+    Object.values(zones).forEach((z) => z.remove());
+    plates = {}; zones = {};
+    seatIds().forEach((id) => {
+      const z = document.createElement("div");
+      z.className = "zone";
+      stage.appendChild(z);
+      zones[id] = z;
+      const p = document.createElement("div");
+      p.className = "plate";
+      p.dataset.id = id;
+      p.innerHTML = `<span class="a"></span><span class="n"></span><span class="pt">0</span><span class="rs"></span><span class="cnt zero">0</span><span class="st" aria-label="Total 1000 atau lebih">★</span>`;
+      p.querySelector(".n").textContent = PEOPLE[id].name;
+      p.querySelector(".a").textContent = PEOPLE[id].av;
+      stage.appendChild(p);
+      plates[id] = p;
+      if (id === "me") bindEmoji(p.querySelector(".cnt"));
+    });
+    refreshPts();
+  }
+
+  // ---------- 1) kumpulkan kartu ----------
+  function spawnScatter(list) {
+    const w = S.wMe * 0.78;
+    list.forEach((data) => {
+      const fx = 0.2 + Math.random() * 0.6, fy = 0.25 + Math.random() * 0.36;
+      const el = mkCard(data, w, Math.random() < 0.5);
+      el.classList.add("gx");
+      el.style.zIndex = 4;
+      place(el, fx * S.W, fy * S.H, w);
+      el.style.setProperty("--r", Math.random() * 360 - 180 + "deg");
+      stage.appendChild(el);
+      scat.push({ el, fx, fy });
+    });
+  }
+
+  function collect(el) {
+    if (el._taken) return;
+    el._taken = true;
+    const ep = epoch;
+    el.classList.remove("gx");
+    scat = scat.filter((s) => s.el !== el);
+    gatherLeft--;
+    if (G.dealer === "me") setStatus(`Tap kartu · sisa ${gatherLeft}`);
+    buzz(8);
+    const f = el.querySelector(".flip");
+    if (!f.classList.contains("down")) {
+      f.classList.add("down");
+      f.animate([{ transform: "perspective(700px) rotateY(0deg)" }, { transform: "perspective(700px) rotateY(180deg)" }], { duration: 200 });
+    }
+    const w = el._w, P = pilePos();
+    const cx = parseFloat(el.style.left) + w / 2, cy = parseFloat(el.style.top) + (w * RATIO) / 2;
+    const r = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    el.style.zIndex = 55;
+    el.animate([
+      { transform: `translate(0px, 0px) rotate(${r}deg)` },
+      { transform: `translate(${P.x - cx}px, ${P.y - cy}px) rotate(0deg) scale(${S.wMe / w})` },
+    ], { duration: 240, easing: "ease-in", fill: "forwards" }).finished.then(() => {
+      el.remove();
+      if (ep !== epoch) return;
+      setPile(pileN + 1);
+      if (pileN >= TOTAL && gatherLeft === 0) beginShuffle();
+    }).catch(() => {});
+  }
+
+  // ---------- 2) kocok ----------
+  function beginShuffle() {
+    phase = "shuffle"; shuffleN = 0;
+    updateUI();
+    if (G.dealer !== "me") return autoShuffle();
+    setStatus("Kocok kartu · tap tumpukan");
+  }
+
+  function riffleAnim() {
+    [...deckEl.children].slice(-3).forEach((l, i) => {
+      const dir = (i % 2 ? 1 : -1) * (shuffleN % 2 ? 1 : -1), base = l.style.transform;
+      l.animate([{ transform: base }, { transform: `translate(${dir * 26}px, ${-6 - i * 3}px) rotate(${dir * 8}deg)` }, { transform: base }], { duration: 280, easing: "ease-out" });
+    });
+  }
+
+  function shuffleTap() {
+    if (phase !== "shuffle") return;
+    const ep = epoch;
+    shuffleN++;
+    riffleAnim();
+    updateUI();
+    buzz(8);
+    setStatus(`Kocok kartu · ${shuffleN}/${SHUFFLE_TAPS}`);
+    if (shuffleN >= SHUFFLE_TAPS) {
+      phase = "shuffled";
+      setTimeout(() => { if (ep === epoch) finishShuffle(); }, 420);
+    }
+  }
+
+  function autoCollect() {
+    const ep = epoch;
+    const els = [...stage.querySelectorAll(":scope > .pc.gx")].sort(() => Math.random() - 0.5);
+    els.forEach((el, i) => setTimeout(() => ep === epoch && collect(el), 1500 + i * 55));
+  }
+
+  async function autoShuffle() {
+    const ep = epoch;
+    setStatus(`${nm(G.dealer)} mengocok kartu…`);
+    for (let i = 0; i < SHUFFLE_TAPS; i++) {
+      await sleep(430);
+      if (ep !== epoch) return;
+      shuffleN++; riffleAnim(); updateUI(); buzz(6);
+    }
+    await sleep(500);
+    if (ep === epoch) autoDeal();
+  }
+
+  function dealOne(id, fx, fy) {
+    const g = geom(id), idx = hands[id].length, p = cardPos(g, idx, PER);
+    const data = deckArr.pop();
+    const c = mkCard(data, g.w);
+    place(c, p.x, p.y, g.w);
+    c.style.setProperty("--r", p.rot + "deg");
+    c.style.zIndex = p.z;
+    stage.appendChild(c);
+    hands[id].push({ el: c, data, idx });
+    c.animate([
+      { transform: `translate(${fx - p.x}px, ${fy - p.y}px) rotate(0deg) scale(${S.wMe / g.w})` },
+      { transform: `translate(0px, 0px) rotate(${p.rot}deg) scale(1)` },
+    ], { duration: 230, easing: "cubic-bezier(.25,.8,.3,1)" });
+    refreshCounts();
+  }
+
+  async function autoDeal() {
+    const ep = epoch, ids = seatIds(), start = ids.indexOf(G.dealer), P = pilePos();
+    deckArr = newDeck();
+    hands = {};
+    ids.forEach((id) => (hands[id] = []));
+    refreshCounts();
+    phase = "autodeal";
+    updateUI();
+    setStatus(G.dealer ? `${nm(G.dealer)} membagi kartu…` : "Membagi kartu…");
+    for (let i = 0; i < ids.length * PER; i++) {
+      await sleep(75);
+      if (ep !== epoch) return;
+      setPile(pileN - 1);
+      dealOne(ids[(start + 1 + i) % ids.length], P.x, P.y);
+    }
+    await sleep(300);
+    if (ep === epoch) afterDeal();
+  }
+
+  function finishShuffle() {
+    deckArr = newDeck();
+    hands = {};
+    seatIds().forEach((id) => (hands[id] = []));
+    refreshCounts();
+    phase = "deal";
+    updateUI();
+    updateDealStatus();
+  }
+
+  // ---------- 3) bagi: seret dari tumpukan ----------
+  const dealtCount = () => Object.values(hands).reduce((a, h) => a + h.length, 0);
+  const needCount = () => seatIds().length * PER;
+  const updateDealStatus = () => setStatus(`Seret kartu ke pemain · ${dealtCount()}/${needCount()}`);
+
+  function nearestSeat(px, py) {
+    // sudah ditarik cukup jauh dari tumpukan = otomatis ke pemain terdekat (tanpa harus pas di lingkaran)
+    const P0 = pilePos();
+    const far = Math.hypot(px - P0.x, py - P0.y) > 45;
+    let best = null, bd = far ? Infinity : zoneR() * 1.15;
+    seatIds().forEach((id) => {
+      if ((hands[id] || []).length >= PER) return;
+      const g = geom(id), d = Math.hypot(px - g.cx, py - g.cy);
+      if (d < bd) { bd = d; best = id; }
+    });
+    return best;
+  }
+
+  function startDrag(e) {
+    if (drag) return;
+    e.preventDefault();
+    const sr = stage.getBoundingClientRect(), P = pilePos();
+    const el = mkCard(null, S.wMe);
+    el.style.transition = "none";
+    place(el, P.x, P.y, S.wMe);
+    el.style.zIndex = 60;
+    el.style.pointerEvents = "none";
+    stage.appendChild(el);
+    setPile(pileN - 1);
+    drag = { el, sr, P, hot: null, x: P.x, y: P.y };
+    buzz(6);
+    moveDrag(e);
+    window.addEventListener("pointermove", moveDrag);
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+  }
+
+  function moveDrag(e) {
+    if (!drag) return;
+    drag.x = e.clientX - drag.sr.left;
+    drag.y = e.clientY - drag.sr.top;
+    drag.el.style.transform = `translate(${drag.x - drag.P.x}px, ${drag.y - drag.P.y}px) scale(1.1) rotate(-4deg)`;
+    const t = nearestSeat(drag.x, drag.y);
+    if (t !== drag.hot) { setHot(drag.hot, false); setHot(t, true); drag.hot = t; }
+  }
+
+  function setHot(id, on) {
+    if (!id) return;
+    zones[id]?.classList.toggle("hot", on);
+    plates[id]?.classList.toggle("drop", on);
+  }
+
+  function dropListeners() {
+    window.removeEventListener("pointermove", moveDrag);
+    window.removeEventListener("pointerup", endDrag);
+    window.removeEventListener("pointercancel", endDrag);
+  }
+
+  function cancelDrag() {
+    if (!drag) return;
+    dropListeners();
+    drag.el.remove();
+    setHot(drag.hot, false);
+    drag = null;
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    dropListeners();
+    const d = drag, ep = epoch;
+    drag = null;
+    setHot(d.hot, false);
+    const target = nearestSeat(d.x, d.y);
+
+    if (!target) {
+      d.el.animate([{ transform: d.el.style.transform }, { transform: "translate(0px, 0px) scale(1) rotate(0deg)" }], { duration: 180, easing: "ease-out" }).finished
+        .catch(() => {}).then(() => { d.el.remove(); if (ep === epoch) setPile(pileN + 1); });
+      return;
+    }
+
+    d.el.remove();
+    const id = target, g = geom(id), idx = hands[id].length, p = cardPos(g, idx, PER);
+    const data = deckArr.pop();
+    const c = mkCard(data, g.w);
+    place(c, p.x, p.y, g.w);
+    c.style.setProperty("--r", p.rot + "deg");
+    c.style.zIndex = p.z;
+    stage.appendChild(c);
+    hands[id].push({ el: c, data, idx });
+    c.animate([
+      { transform: `translate(${d.x - p.x}px, ${d.y - p.y}px) rotate(0deg) scale(${S.wMe / g.w})` },
+      { transform: `translate(0px, 0px) rotate(${p.rot}deg) scale(1)` },
+    ], { duration: 230, easing: "cubic-bezier(.25,.8,.3,1)" });
+    buzz(10);
+    refreshCounts();
+    updateUI();
+    updateDealStatus();
+    if (dealtCount() >= needCount()) afterDeal();
+  }
+
+  function flipUp(el) {
+    const f = el.querySelector(".flip");
+    f.classList.remove("down");
+    f.animate(
+      [{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(90deg) scale(1.1)" }, { transform: "perspective(700px) rotateY(0deg)" }],
+      { duration: 420, easing: "ease-in-out" }
+    );
+    el.classList.add("mine");
+  }
+
+  const sortKey = (c) => (c.r === "JK" ? 100 : SUITS.findIndex((x) => x.s === c.s) * 20 + RANKS.indexOf(c.r));
+
+  async function afterDeal() {
+    const ep = epoch;
+    phase = "dealt";
+    stockMode = true;
+    applyPilePose();
+    updateUI();
+    await sleep(500);
+    if (ep !== epoch) return;
+    customRows = false;
+    hands.me.sort((a, b) => sortKey(a.data) - sortKey(b.data));
+    hands.me.forEach((h, i) => { h.idx = i; });
+    layout();
+    hands.me.forEach((h, i) => setTimeout(() => ep === epoch && flipUp(h.el), i * 120));
+    await sleep(hands.me.length * 120 + 450);
+    if (ep !== epoch) return;
+    phase = "playing";
+    G.cur = firstPlayer();
+    toast(`${nm(G.cur)} jalan duluan`);
+    turn();
+  }
+
+  // ---------- Remi: ambil lalu buang ----------
+  function turn() {
+    const ep = epoch, mine = G.cur === "me";
+    G.drawn = false;
+    G.te = null; G.must = false;
+    clearSel();
+    savePlay();
+    Object.entries(plates).forEach(([id, p]) => p.classList.toggle("turn", id === G.cur));
+    setBeam(G.cur);
+    btnEnd.disabled = true;
+    updateUI();
+    if (mine) return setStatus("Giliranmu · ambil tumpukan atau makan");
+    setStatus(`Giliran ${nm(G.cur)}`);
+    const id = G.cur;
+    const t = thinkMs(id);
+    if (t > 1800) setTimeout(() => ep === epoch && G.cur === id && phase === "playing" && bubble(id, "💭", 0, "think"), 500);
+    setTimeout(() => ep === epoch && phase === "playing" && G.cur === id && botTurn(id), t);
+  }
+
+  const cardRect = (el) => { const w = el._w; return { x: parseFloat(el.style.left) + w / 2, y: parseFloat(el.style.top) + (w * RATIO) / 2, r: parseFloat(el.style.getPropertyValue("--r")) || 0, w }; };
+  function flyFrom(el, f) {
+    const c = cardRect(el);
+    el.animate([
+      { transform: `translate(${f.x - c.x}px, ${f.y - c.y}px) rotate(${f.r}deg) scale(${f.w / c.w})` },
+      { transform: `translate(0px, 0px) rotate(${c.r}deg) scale(1)` },
+    ], { duration: 380, easing: "cubic-bezier(.25,.8,.3,1)" });
+  }
+
+  // ---------- animasi ambil ke tangan lalu taruh ke samping ----------
+  const FL = 1050;
+  const aEnd = (a) => { a.finished.then(() => a.cancel()).catch(() => {}); return a; };
+  function flight(el, pts, delay, dur) {
+    const c = cardRect(el);
+    const T = (p) => `translate(${p.x - c.x}px, ${p.y - c.y}px) rotate(${p.r}deg) scale(${p.w / c.w})`;
+    const kf = pts.map((p) => ({ transform: T(p), offset: p.o, easing: "cubic-bezier(.25,.8,.3,1)" }));
+    kf.push({ transform: `translate(0px, 0px) rotate(${c.r}deg) scale(1)`, offset: 1 });
+    return aEnd(el.animate(kf, { duration: dur, delay, fill: "both" }));
+  }
+  const flipAnim = (el, a, b, delay, dur) => aEnd(el.querySelector(".flip").animate(
+    [{ transform: `perspective(700px) rotateY(${a}deg)` }, { transform: `perspective(700px) rotateY(${b}deg)` }],
+    { duration: dur, delay, fill: "both", easing: "ease-in-out" }));
+  const handPt = (id) => { const g = geom(id); return { x: g.cx, y: id === "me" ? g.bottom : g.cy, r: 0, w: g.w }; };
+
+  function pullFromHand(id, c) {
+    const it = hands[id].splice(hands[id].findIndex((x) => x.data === c), 1)[0], el = it.el;
+    const rect = cardRect(el);
+    if (el.classList.contains("sel")) rect.y -= 22;
+    el.classList.remove("sel", "mine", "glow");
+    return { el, data: c, rect, wasDown: el.querySelector(".flip").classList.contains("down") };
+  }
+  // meld: kartu yang turun ke samping; extra: kartu buangan yang cuma masuk ke tangan
+  function putMeld(id, groups, extra, old) {
+    const meld = groups.flat(), ep = epoch, all = [...meld, ...extra];
+    all.forEach((c) => { c.el._undo = false; c.el.style.transition = "none"; });
+    const oldO = id !== "me" && phase === "final" ? new Map(hands[id].map((x) => [x, cardRect(x.el)])) : null;
+    (melds[id] = melds[id] || []).push(...groups);
+    hands[id].forEach((x, i) => { x.idx = i; });
+    updateHover();
+    if (old) relayoutMe(old); else layout();
+    if (oldO) hands[id].forEach((x) => {
+      const o = oldO.get(x), n = cardRect(x.el);
+      if (!o || (Math.abs(o.x - n.x) < 0.5 && Math.abs(o.y - n.y) < 0.5)) return;
+      x.el.animate([{ transform: `translate(${o.x - n.x}px, ${o.y - n.y}px)` }, { transform: "translate(0px, 0px)" }], { duration: 380, easing: "cubic-bezier(.25,.8,.3,1)" });
+    });
+    all.forEach((c) => (c.el.style.zIndex = phase === "final" ? 170 : 75));
+    const hp = handPt(id), hasT = meld.some((c) => c.taken), hold = hasT ? FL * 0.5 : 0;
+    let n = 0;
+    meld.forEach((c) => {
+      const r = c.rect;
+      if (c.taken) flight(c.el, [{ ...r, o: 0 }, { ...hp, o: 0.4 }, { ...hp, o: 0.5 }], 0, FL);
+      else {
+        const dl = hold + n * 60;
+        flight(c.el, [{ ...r, o: 0 }, { ...r, y: r.y - (id === "me" ? 22 : 8), o: 0.3 }], dl, 520);
+        if (c.wasDown) { c.el.querySelector(".flip").classList.remove("down"); flipAnim(c.el, 180, 0, dl, 360); }
+        n++;
+      }
+    });
+    extra.forEach((c) => {
+      flight(c.el, [{ ...c.rect, o: 0 }], 0, 480);
+      if (id !== "me") flipAnim(c.el, 0, 180, 120, 360);
+    });
+    setTimeout(() => { if (ep === epoch) meld.forEach((c) => { if (!c.el._undo) c.el.classList.add("meld"); }); }, hold + 120);
+    setTimeout(() => {
+      if (ep !== epoch) return;
+      all.forEach((c) => (c.el.style.transition = ""));
+      layout();
+    }, Math.max(hold + n * 60 + 640, hasT ? FL + 60 : 0));
+    refreshCounts();
+    buzz(14);
+    updateUI();
+  }
+  // turun dari tangan tanpa makan
+  function layDown(id, groups) {
+    if (ONLINE) return srv("remiLay", { groups: groups.map((g) => g.cards.map((c) => c.id)) });
+    const old = id === "me" ? snapMe() : null;
+    const gs = groups.map((g) => g.cards.map((c) => pullFromHand(id, c)));
+    if (groups.some((g) => g.kind === "seri")) { G.open[id] = true; if (!(G.close && G.close.gim)) G.ate = true; }   // menurunkan seri = makan (ronde dihitung), kecuali penurunan saat gim
+    putMeld(id, gs, [], old);
+    if (phase !== "final" && !G.close) react("meld", { id });
+    if (phase !== "final" && !G.close) toast(`${nm(id)} menurunkan ${groups.map((g) => g.kind + " " + g.cards.length).join(" + ")}`);
+    if (id === "me") savePlay(G.cur, G.drawn);
+  }
+  // makan: semua kartu buangan dari kartu terpilih paling awal sampai ujung terbang ke tangan;
+  // kartu terpilih + kartu tangan pembentuk seri/tris lalu turun ke samping
+  function doEat(id, run) {
+    if (ONLINE) return srv("remiEat", { sel: run.sel.map((c) => c.id), used: run.used.map((c) => c.id), groups: (run.groups || [{ cards: run.order }]).map((g) => g.cards.map((c) => c.id)) });
+    G.ate = true;   // ada yang makan: ronde ini dihitung
+    G.eaten[id] = true;
+    const i0 = Math.min(...run.sel.map((c) => discData.indexOf(c)));
+    // denda hanya kalau kartu AWAL yang dimakan adalah kartu terakhir di meja;
+    // kartu setelah kartu awal yang ikut terambil (walau ikut jadi seri/tris) tidak membuat denda
+    const lastI = discData.length - 1, last = discData[lastI];
+    G.te = i0 === lastI ? { by: discBy[lastI] || null, r: last.r, s: last.s } : null;
+    const victim = discBy[i0] || null;
+    const tk = discEls.splice(i0);
+    discData.splice(i0);
+    discBy.splice(i0);
+    const old = id === "me" ? snapMe() : null;
+    const lastRow = id === "me" && customRows && hands.me.length ? hands.me[hands.me.length - 1].row : undefined;
+    const byData = new Map(), extra = [];
+    tk.forEach(({ el }) => {
+      peekSet.delete(el);
+      el.classList.remove("glow");
+      const it = { el, data: el._d, rect: cardRect(el), taken: true };
+      byData.set(el._d, it);
+      if (run.sel.includes(el._d)) return;
+      if (id === "me") el.classList.add("mine"); else el.querySelector(".flip").classList.add("down");
+      hands[id].push({ el, data: el._d, idx: hands[id].length, row: lastRow });
+      extra.push(it);
+    });
+    run.used.forEach((c) => byData.set(c, pullFromHand(id, c)));
+    const gs = run.groups || [{ kind: run.kind, cards: run.order }];
+    if (gs.some((g) => g.kind === "seri")) G.open[id] = true;
+    putMeld(id, gs.map((g) => g.cards.map((c) => byData.get(c))), extra, old);
+    react("eat", { id, victim });
+    if (id === "me") savePlay(G.cur, true);
+  }
+
+  // jumlah kartu di tangan setelah makan lalu buang 1
+  const eatAfter = (id, run) => hands[id].length - run.used.length + (discData.length - Math.min(...run.sel.map((c) => discData.indexOf(c))) - run.sel.length) - 1;
+
+  function botEat(id) {
+    const hd = hands[id].map((x) => x.data);
+    for (let i = discData.length - 1; i >= 0; i--) {
+      const run = findRun([discData[i]], hd, !!G.open[id]);
+      const left = run ? eatAfter(id, run) : -1;
+      if (run && left >= 0 && left <= PER) return run;
+    }
+    return null;
+  }
+
+  // bot membuang kartu yang paling tidak nyambung (bukan joker). Kartu yang dekat dengan kartu lain
+  // (sebunga berdekatan atau nilai sama) dipertahankan supaya peluang jadi seri/tris dan menampung joker besar.
+  function botPick(id) {
+    const pool = hands[id].filter((x) => x.data.r !== "JK");
+    let best = null, bs = Infinity;
+    pool.forEach((h) => {
+      const c = h.data;
+      let s = 0;
+      pool.forEach((o) => {
+        if (o === h) return;
+        const d = o.data;
+        if (d.r === c.r) s += 2;
+        else if (d.s === c.s && RV(c.r) > 0 && RV(d.r) > 0 && (RV(c.r) <= 10) === (RV(d.r) <= 10)) {
+          const gap = Math.abs(RV(d.r) - RV(c.r));
+          if (gap === 1) s += 3; else if (gap === 2) s += 2;
+        }
+      });
+      s -= cardVal(c) / 100;   // kalau sama-sama tidak nyambung, buang yang nilainya lebih besar
+      s += Math.random() * 0.01;
+      if (s < bs) { bs = s; best = h; }
+    });
+    return best;
+  }
+
+  function botTurn(id) {
+    if (bubbles[id]?.classList.contains("think")) clearBubble(id);   // hanya 💭 yang dihapus, emoji dibiarkan sampai habis sendiri
+    const ep = epoch, live = () => ep === epoch && phase === "playing" && G.cur === id;
+    const lay = () => { const sr = findHandSeri(hands[id].map((x) => x.data)); if (sr && hands[id].length > sr.length) { layDown(id, [{ kind: "seri", cards: sr }]); return true; } return false; };
+    const step2 = () => {
+      if (!live()) return;
+      const run = botEat(id);
+      if (run) doEat(id, run); else if (deckArr.length) drawCard(id);
+      setTimeout(() => {
+        if (!live()) return;
+        const tryClose = () => { const c = bestClose(id); if (c) doClose(id, c); return !!c; };
+        const after = () => {
+          if (!live() || tryClose()) return;
+          const h = botPick(id);
+          if (!h) { if (!deckArr.length) return startFinal(); G.cur = nextOf(id); return turn(); }
+          doDiscard(id, h);
+        };
+        if (tryClose()) return;
+        if (lay()) setTimeout(after, 1000); else after();
+      }, (run ? 1800 : 900) + Math.random() * 500);
+    };
+    const win = botWin(id);
+    if (win) {
+      doEat(id, win.run);
+      return setTimeout(() => {
+        const h = live() && hands[id].find((x) => x.data === win.h);
+        if (h) doClose(id, { h, gs: [], gim: null, pts: closeVal(h.data) });
+      }, 1800);
+    }
+    if (lay()) setTimeout(step2, 1000); else step2();
+  }
+
+  function drawCard(id) {
+    const data = deckArr.pop(), g = geom(id), P = stockPos(), idx = hands[id].length;
+    const old = id === "me" ? snapMe() : null;
+    const c = mkCard(data, g.w, false);
+    stage.appendChild(c);
+    const nh = { el: c, data, idx };
+    if (id === "me" && customRows) nh.row = hands.me[hands.me.length - 1].row;
+    hands[id].push(nh);
+    setPile(deckArr.length);
+    if (old) relayoutMe(old); else layout();
+    const p = cardPos(g, idx, hands[id].length);
+    c.animate([
+      { transform: `translate(${P.x - p.x}px, ${P.y - p.y}px) rotate(0deg) scale(${(S.wMe * SK) / g.w})` },
+      { transform: `translate(0px, 0px) rotate(${p.rot}deg) scale(1)` },
+    ], { duration: 280, easing: "cubic-bezier(.25,.8,.3,1)" });
+    if (id === "me") setTimeout(() => flipUp(c), 280);
+    refreshCounts();
+    buzz(8);
+  }
+
+  function doDiscard(id, h) {
+    if (ONLINE) return srv("remiDiscard", { card: h.data.id });
+    const ep = epoch, old = id === "me" ? snapMe() : null;
+    hands[id] = hands[id].filter((x) => x !== h);
+    hands[id].forEach((x, i) => { x.idx = i; });
+    if (id === "me") clearSel();
+    h.el.classList.remove("mine", "sel");
+    const f = h.el.querySelector(".flip");
+    if (f.classList.contains("down")) {
+      f.classList.remove("down");
+      f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 260 });
+    }
+    const k = discEls.length, slot = discSlot(k);
+    discData.push(h.data);
+    discBy.push(id);
+    discEls.push({ el: h.el });
+    h.el.style.zIndex = 3 + k;
+    moveTo(h.el, slot.x, slot.y, discW(), slot.rot);
+    if (old) relayoutMe(old); else layout();
+    refreshCounts();
+    buzz(10);
+    if (G.close) {
+      G.cur = null;
+      btnEnd.disabled = true;
+      setBeam(null);
+      Object.values(plates).forEach((p) => p.classList.remove("turn"));
+      phase = "final"; G.fin = { [G.close.by]: true };
+      savePlay(null, false);
+      updateUI();
+      return setTimeout(() => { if (ep === epoch && phase === "final") concludeClose(); }, 1600);
+    }
+    if (!deckArr.length) {
+      showCheck(id);
+      G.cur = null;
+      btnEnd.disabled = true;
+      setBeam(null);
+      Object.values(plates).forEach((p) => p.classList.remove("turn"));
+      updateUI();
+      return setTimeout(() => { if (ep === epoch && phase === "playing") startFinal(); }, 800);
+    }
+    showCheck(id);
+    const nxt = nextOf(id);
+    G.te = null;
+    savePlay(nxt, false);
+    G.cur = null;
+    btnEnd.disabled = true;
+    setBeam(null);
+    Object.values(plates).forEach((p) => p.classList.remove("turn"));
+    updateUI();
+    setTimeout(() => { if (ep !== epoch || phase !== "playing") return; G.cur = nxt; turn(); }, 650);
+  }
+
+  function snapBack(h, px, py, r) {
+    const old = snapMe();
+    old.set(h, { x: px, y: py, r });
+    h.el.style.transition = "none"; h.el.style.transform = "";
+    relayoutMe(old, h);
+  }
+  // mode pilih banyak: ada kartu meja terpilih = makan, tidak ada = turunkan seri/tris dari tangan
+  function commitMulti() {
+    if (hold) return;
+    if (phase === "final") {
+      if (G.fin.me) return;
+      const hs = selected();
+      if (!hs.length) return;
+      const hd = hs.map((x) => x.data), op = !!G.open.me;
+      const gs = solveFinal(hd, op, true);
+      if (!gs) return tt(!op && solveFinal(hd, true, true) ? "Belum ada seri: tris dan Joker baru boleh masuk setelah ada seri (tanpa Joker) yang turun" : "Tidak sah: semua kartu terpilih harus jadi seri atau tris (joker bisa jadi kartu apa saja)");
+      layDown("me", gs);
+      clearSel();
+      return;
+    }
+    if (phase !== "playing" || G.cur !== "me") return tt("Belum giliranmu");
+    const hs = selected();
+    if (!hs.length) return;
+    const hd = hs.map((x) => x.data), tb = [...peekSet].map((e) => e._d), opened = !!G.open.me;
+    if (G.must) return tt("Pilih kartu tutup, lalu nutup");
+    const gs = solve(tb, hd, opened);
+    if (tb.length) {
+      if (G.drawn) return tt("Sudah ambil dari tumpukan, tidak boleh makan");
+      if (hd.some((c) => c.r === "JK")) return jokerEat(tb, hd);
+      if (!gs) return tt(!opened && solve(tb, hd, true) ? "Tris hanya boleh setelah ada seri yang turun" : "Tidak sah: semua kartu terpilih harus jadi seri atau tris, dan makan awal min 2 kartu dari tangan");
+      const run = { kind: gs.some((g) => g.kind === "seri") ? "seri" : "tris", sel: tb, used: hd, groups: gs, order: gs[0].cards };
+      const left = eatAfter("me", run);
+      if (left > PER) return tt(`Tidak bisa makan: setelah buang kartumu jadi ${left}, maksimal ${PER}`);
+      if (left < 0) return tt("Harus tersisa 1 kartu untuk dibuang");
+      if (ONLINE) {   // online: kartu baru dikirim ke server setelah hitungan habis
+        const ep1 = epoch;
+        holdEat(() => {
+          if (ep1 !== epoch || phase !== "playing" || G.cur !== "me" || G.drawn) return;
+          doEat("me", run); clearSel();
+        });
+        return;
+      }
+      const sn = snapEat();
+      G.drawn = true;
+      doEat("me", run);
+      clearSel();
+      btnEnd.disabled = false;
+      myStatus();
+      holdAfterEat(sn);   // makan jalan dulu, lalu 3 detik bisa dibatalkan
+      return;
+    }
+    if (!gs) return tt(!opened && solve(tb, hd, true) ? "Tris hanya boleh setelah ada seri yang turun" : "Tidak sah: pilih seri sebunga atau tris (min 3 kartu), atau pilih kartu meja untuk makan");
+    if (G.drawn && hands.me.length - hd.length < 1) return tt("Sisakan 1 kartu untuk dibuang");
+    layDown("me", gs);
+    clearSel();
+    if (G.cur === "me") myStatus();
+  }
+
+  function dropToTable(h, px, py, r) {
+    const el = h.el;
+    const back = () => snapBack(h, px, py, r);
+    if (phase !== "playing" || G.cur !== "me") { toast("Belum giliranmu"); return back(); }
+    if (!G.drawn) { toast("Ambil kartu dari tumpukan dulu"); return back(); }
+    if (G.must) { if (!mustClose(h)) back(); return; }
+    if (h.data.r === "JK") { toast("Joker tidak boleh dibuang"); return back(); }
+    place(el, px, py, el._w);
+    el.style.setProperty("--r", r + "deg");
+    el.style.transition = "none"; el.style.transform = "";
+    setTimeout(() => (el.style.transition = ""), 800);
+    holdDiscard(h);
+  }
+
+  const oppEl = (el) => seatIds().some((id) => id !== "me" && (hands[id] || []).some((x) => x.el === el));
+  const clearOpp = () => seatIds().forEach((id) => id !== "me" && (hands[id] || []).forEach((x) => x.el.classList.remove("glow")));
+  function clearPeek() {
+    if (!peekSet.size) return false;
+    peekSet.forEach((el) => el.classList.remove("glow"));
+    peekSet.clear();
+    updateHover();
+    return true;
+  }
+
+  const ICON_DISCARD = btnEnd.innerHTML;
+  const ICON_DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function setEndMode(fin) {
+    btnEnd.innerHTML = fin ? "Selesai" : ICON_DISCARD;
+    btnEnd.classList.toggle("txt", fin);
+    btnEnd.title = fin ? "Selesai" : "Buang Kartu";
+    btnEnd.setAttribute("aria-label", fin ? "Selesai" : "Buang Kartu");
+  }
+  // tumpukan habis: semua pemain menurunkan kartu yang jadi seri/tris (joker liar), sisanya jadi nilai minus
+  function startFinal() {
+    const ep = epoch;
+    phase = "final"; G.cur = null; G.fin = G.close ? { [G.close.by]: true } : {};
+    clearSel(); clearPeek(); setBeam(null);
+    Object.values(plates).forEach((p) => p.classList.remove("turn"));
+    setEndMode(true);
+    btnEnd.disabled = !!G.fin.me;
+    updateUI();
+    setStatus(G.fin.me ? "Menunggu pemain lain…" : "Hover kartu jadi seri/tris lalu Makan · tap Selesai kalau sudah");
+    revealHands();
+    seatIds().filter((id) => id !== "me" && !G.fin[id]).forEach((id, i) => setTimeout(() => ep === epoch && finalAuto(id), 1400 + i * 1800));
+    savePlay();
+  }
+  function finalAuto(id) {
+    if (phase !== "final" || G.fin[id]) return;
+    if (ONLINE) return srv("remiFinish", { groups: solveFinal(hands[id].map((x) => x.data), !!G.open[id], false).map((g) => g.cards.map((c) => c.id)) });
+    G.fin[id] = true;
+    const gs = solveFinal(hands[id].map((x) => x.data), !!G.open[id], false);
+    if (gs.length) layDown(id, gs);
+    if (id === "me") setStatus("Menunggu pemain lain…");
+    savePlay();
+    if (seatIds().every((k) => G.fin[k])) { const ep = epoch; setTimeout(() => ep === epoch && endGame(), 1900); }
+  }
+  // game selesai: hitung nilai ronde, simpan ke total, tentukan pengocok berikutnya (nilai terendah)
+  function endGame() {
+    if (phase !== "final") return;
+    const ep = epoch, ids = seatIds();
+    phase = "ended";
+    G.cur = null;
+    clearSave();
+    btnEnd.disabled = true;
+    setBeam(null);
+    Object.values(plates).forEach((p) => p.classList.remove("turn"));
+    updateUI();
+    lastRes = {};
+    const row = {};
+    const c = G.close, zero = () => ({ meld: 0, hand: 0, jk: 0, net: 0 });
+    lastVoid = !G.ate && !(c && c.gim);   // belum ada yang makan dan tidak ada gim: ronde tidak dihitung
+    ids.forEach((id) => {
+      let r = lastVoid || (c && c.gim && !G.ate) ? zero() : calcRound(id);
+      if (c && c.by === id) r = c.gim ? { ...zero(), net: c.pts } : { ...r, net: r.net + c.pts };   // gim: nilai rata; nutup: + kartu tutup
+      if (c && c.denda && c.denda.to === id) r = { ...r, denda: c.denda.amt, net: r.net - c.denda.amt };
+      lastRes[id] = r; row[id] = r.net;
+    });
+    // kegites: pemain yang totalnya plus (sebelum dan sesudah ronde) dilewati pemain yang tadinya di bawahnya -> total jadi 0
+    const before = {}, after = {};
+    ids.forEach((id) => { before[id] = tot(id); after[id] = before[id] + row[id]; });
+    lastK = lastVoid ? [] : ids.filter((p) => before[p] > 0 && after[p] > 0 && ids.some((q) => q !== p && before[q] < before[p] && after[q] > after[p]));
+    if (lastK.length) row.k = lastK;
+    SC.r.push(row);
+    const fin = {};
+    ids.forEach((id) => (fin[id] = tot(id)));
+    // pemain yang baru menembus 1000 di ronde ini (total setelah kegites diproses)
+    const crossed = ids.filter((id) => before[id] < GOAL && fin[id] >= GOAL);
+    const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+    const pickMin = (f) => { const mn = Math.min(...ids.map(f)); return rnd(ids.filter((id) => f(id) === mn)); };
+    if (lastVoid) { SC.dl = G.dealer; lastWhy = ""; }   // ronde batal: pengocok yang sama mengocok ulang
+    else if (ids.some((id) => fin[id] < 0)) { SC.dl = pickMin((id) => fin[id]); lastWhy = "total paling minus"; }
+    else if (lastK.length) { const top = Math.max(...lastK.map((id) => before[id])); SC.dl = rnd(lastK.filter((id) => before[id] === top)); lastWhy = "raja sebelumnya yang kegites"; }
+    else { SC.dl = pickMin((id) => fin[id]); lastWhy = "total paling rendah"; }
+    SC.wait = { res: lastRes, void: lastVoid, k: lastK, why: lastWhy, close: G.close };
+    saveScore();
+    refreshPts();
+    showRound(row);
+    showEndNote(WAIT_TEXT);
+    if (!lastVoid) {
+      const o = ids.slice().sort((a, b) => row[b] - row[a]);
+      react("end", { winner: row[o[0]] > 0 ? o[0] : null, loser: row[o[o.length - 1]] < 0 ? o[o.length - 1] : null, k: lastK, crossed });
+    }
+    setTimeout(() => { if (ep === epoch && phase === "ended") { openSheet(); } }, 1400);
+  }
+  // tumpukan habis: kartu sisa semua lawan dibalik terbuka dan dibentangkan
+  function revealHands() {
+    const opp = seatIds().filter((id) => id !== "me"), items = opp.flatMap((id) => hands[id] || []);
+    const old = new Map(items.map((h) => [h, cardRect(h.el)]));
+    opp.forEach((id) => (hands[id] || []).forEach((h, i) => { h.idx = i; }));
+    items.forEach((h) => (h.el.style.transition = "none"));
+    layout();
+    items.forEach((h, k) => {
+      const o = old.get(h), n = cardRect(h.el);
+      h.el.animate([
+        { transform: `translate(${o.x - n.x}px, ${o.y - n.y}px) rotate(${o.r}deg)` },
+        { transform: `translate(0px, 0px) rotate(${n.r}deg)` },
+      ], { duration: 500, easing: "cubic-bezier(.25,.8,.3,1)" });
+      const f = h.el.querySelector(".flip");
+      if (f.classList.contains("down")) {
+        f.classList.remove("down");
+        f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 420, delay: 300 + k * 20, fill: "backwards", easing: "ease-in-out" });
+      }
+    });
+    setTimeout(() => items.forEach((h) => (h.el.style.transition = "")), 800);
+  }
+
+  // halaman di-refresh saat menunggu Lanjutkan: tampilkan lagi hasil ronde, jangan mulai sendiri
+  function restoreWait() {
+    const w = SC.wait;
+    if (!w || !w.res || !seatIds().every((id) => w.res[id])) return false;
+    phase = "ended";
+    lastRes = w.res; lastVoid = w.void; lastK = w.k; lastWhy = w.why; G.close = w.close;
+    updateUI();
+    showRound(Object.fromEntries(seatIds().map((id) => [id, w.res[id].net])));
+    showEndNote(WAIT_TEXT);
+    openSheet();
+    return true;
+  }
+
+  // ---------- sheet nilai ----------
+  function renderSheet() {
+    const ids = seatIds(), cols = `44px repeat(${ids.length}, 1fr)`;
+    const cell = (n) => `<span class="${cls(n)}">${fmt(n)}</span>`;
+    const cellK = (n, kg) => `<span class="${cls(n)}">${fmt(n)}${kg ? '<small class="kg">kegites</small>' : ""}</span>`;
+    let h = "";
+    if (phase === "ended" && lastRes) {
+      // nama pemain di kolom, Sisa / Makan / Nilai di baris (searah dengan tabel nilai di bawahnya)
+      const rc = `style="grid-template-columns:${cols}"`;
+      h += `<div class="res"><div class="rt">HASIL RONDE ${SC.r.length}</div>`;
+      h += `<div class="rrow rhd" ${rc}><span></span>${ids.map((id) => { const r = lastRes[id]; return `<span class="cn">${nm(id)}${G.close && G.close.by === id ? `<small class="tp">${closeLabel(G.close)}</small>` : ""}${r.denda ? `<small>Denda -${r.denda}</small>` : ""}${r.jk ? `<small>Joker ${r.jk}x -${JOKER_PENALTY}</small>` : ""}</span>`; }).join("")}</div>`;
+      h += `<div class="rrow" ${rc}><span class="rl">SISA</span>${ids.map((id) => { const r = lastRes[id]; return cell(-(r.hand + JOKER_PENALTY * r.jk)); }).join("")}</div>`;
+      h += `<div class="rrow" ${rc}><span class="rl">MAKAN</span>${ids.map((id) => cell(lastRes[id].meld)).join("")}</div>`;
+      h += `<div class="rrow" ${rc}><span class="rl">NILAI</span>${ids.map((id) => `<b class="${cls(lastRes[id].net)}">${fmt(lastRes[id].net)}</b>`).join("")}</div>`;
+      h += lastVoid
+        ? `<div class="rnote">Belum ada yang makan: ronde tidak dihitung (semua 0).<br>${SC.dl ? `Pengocok tetap: <b>${nm(SC.dl)}</b>` : "Kartu ronde berikutnya langsung dibagi"}</div></div>`
+        : `${lastK.length ? `<div class="rnote">Kegites: <b>${lastK.map(nm).join(", ")}</b> · total jadi 0</div>` : ""}<div class="rnote">Pengocok ronde berikutnya: <b>${nm(SC.dl)}</b> (${lastWhy})</div></div>`;
+    }
+    h += `<div class="trow th" style="grid-template-columns:${cols}"><span>#</span>${ids.map((id) => `<span>${nm(id)}</span>`).join("")}</div>`;
+    if (!SC.r.length) h += `<div class="empty">Belum ada ronde selesai</div>`;
+    SC.r.forEach((r, i) => { h += `<div class="trow" style="grid-template-columns:${cols}"><span class="mut">${i + 1}</span>${ids.map((id) => cellK(r[id] || 0, r.k && r.k.includes(id))).join("")}</div>`; });
+    shScroll.innerHTML = h;
+    shTotal.style.gridTemplateColumns = cols;
+    shTotal.innerHTML = `<span>Total</span>` + ids.map((id) => totCell(tot(id))).join("");
+    const isHost = !ONLINE || (room && room.hostUid === uid), canNext = isHost || SC.dl === "me";
+    shAct.innerHTML = (phase === "ended" ? (canNext ? `<button class="sbtn main" data-a="next">Lanjutkan</button>` : `<div class="rnote">Menunggu ${SC.dl ? nm(SC.dl) : "pengocok"} membagi kartu</div>`) : "") +
+      (SC.r.length && isHost ? `<button class="sbtn ghost" data-a="clear">Hapus semua nilai</button>` : "");
+    if (!(phase === "ended" && lastRes)) shScroll.scrollTop = shScroll.scrollHeight;
+  }
+  function openSheet() { renderSheet(); sheet.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); }
+  function closeSheet() { sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); }
+  sheet.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]");
+    if (!b) return;
+    const a = b.dataset.a;
+    if (a === "close") closeSheet();
+    else if (a === "next") { closeSheet(); if (ONLINE) srv("remiStart", {}); else resetAll(); }
+    else if (a === "clear") {
+      if (!b.classList.contains("arm")) {
+        b.classList.add("arm");
+        b.textContent = "Tap lagi untuk hapus semua nilai";
+        setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Hapus semua nilai"; } }, 3000);
+        return;
+      }
+      if (ONLINE) return srv("remiResetScores", {});
+      SC = { r: [], dl: null };
+      lastRes = null;
+      saveScore();
+      refreshPts();
+      renderSheet();
+    }
+  });
+
+  // ---------- simpan lokal ----------
+  // modal konfirmasi bertema (bukan bawaan browser)
+  function confirmBox(title, text, okText) {
+    const box = $("confirm"), yes = $("cfmYes"), no = $("cfmNo"), bg = $("cfmBg");
+    if (box.classList.contains("open")) return Promise.resolve(false);
+    $("cfmT").textContent = title;
+    $("cfmP").textContent = text;
+    yes.textContent = okText;
+    box.classList.add("open");
+    box.setAttribute("aria-hidden", "false");
+    return new Promise((res) => {
+      const done = (v) => {
+        box.classList.remove("open");
+        box.setAttribute("aria-hidden", "true");
+        yes.onclick = no.onclick = bg.onclick = null;
+        res(v);
+      };
+      yes.onclick = () => done(true);
+      no.onclick = () => done(false);
+      bg.onclick = () => done(false);
+    });
+  }
+  // hapus semua data Remi di cache lokal: game berjalan + semua nilai (mode ini)
+  function wipeAll() {
+    clearSave();
+    SC = { r: [], dl: null };
+    try { localStorage.removeItem(SCORE_KEY); } catch (e) {}
+    lastRes = null; lastVoid = false; lastK = []; lastWhy = "";
+    refreshPts();
+  }
+  const clearSave = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} };
+  // pengocok = pemain dengan nilai ronde terendah (ronde pertama: acak dari bot)
+  // belum ada nilai (ronde pertama): tidak ada pengocok, kartu langsung dibagi
+  const pickDealer = () => (SC.dl && seatIds().includes(SC.dl) ? SC.dl : null);
+  // yang jalan duluan: total nilai tertinggi (seri dipilih acak; ronde pertama semua 0 jadi acak)
+  const firstPlayer = () => {
+    const ids = seatIds(), mx = Math.max(...ids.map(tot)), c = ids.filter((id) => tot(id) === mx);
+    return c[Math.floor(Math.random() * c.length)];
+  };
+
+  function savePlay(cur = G.cur, drawn = G.drawn) {
+    if (ONLINE || (phase !== "playing" && phase !== "final")) return;
+    const h = {};
+    seatIds().forEach((id) => (h[id] = hands[id].map((x) => x.data)));
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), n: NP, h, fin: phase === "final", deck: deckArr, disc: discData, by: discBy, te: G.te, must: G.must, mr: customRows ? hands.me.map((x) => x.row) : null, cur, drawn, open: G.open, ate: !!G.ate, eaten: G.eaten, close: G.close, dealer: G.dealer, m: Object.fromEntries(Object.entries(melds).map(([k, v]) => [k, v.map((m) => m.map((x) => x.data))])) })); } catch (e) {}
+  }
+
+  function restore() {
+    let sv = null;
+    try { sv = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) {}
+    if (!sv || sv.v !== 1 || sv.n !== NP || Date.now() - sv.t > 864e5) { clearSave(); return false; }
+    try {
+      buildSeats();
+      hands = {}; scat = []; discEls = []; melds = {};
+      customRows = false;
+      discData = sv.disc; discBy = sv.by || []; deckArr = sv.deck;
+      G.te = null; G.must = false;
+      G.dealer = sv.dealer; G.cur = sv.cur;
+      phase = "playing"; stockMode = true;
+      seatIds().forEach((id) => {
+        hands[id] = [];
+        const g = geom(id);
+        sv.h[id].forEach((d, i) => {
+          const el = mkCard(d, g.w, id === "me");
+          if (id === "me") el.classList.add("mine");
+          stage.appendChild(el);
+          hands[id].push({ el, data: d, idx: i });
+        });
+      });
+      if (sv.mr && sv.mr.length === hands.me.length) { hands.me.forEach((x, i) => (x.row = sv.mr[i])); customRows = true; }
+      discData.forEach((d) => {
+        const el = mkCard(d, discW(), true);
+        stage.appendChild(el);
+        discEls.push({ el });
+      });
+      Object.entries(sv.m || {}).forEach(([id, ms]) => {
+        melds[id] = ms.map((m) => m.map((d) => { const el = mkCard(d, meldW(), true); el.classList.add("meld"); stage.appendChild(el); return { el, data: d }; }));
+      });
+      G.open = sv.open || Object.fromEntries(Object.keys(melds).filter((k) => melds[k].length).map((k) => [k, true]));
+      G.ate = sv.ate ?? Object.values(melds).some((ms) => ms.length > 0);
+      // simpanan lama belum punya data siapa yang makan: anggap yang sudah punya serian
+      G.eaten = sv.eaten || (G.ate ? { ...G.open } : {});
+      G.close = sv.close || null; G.fin = {};
+      G.drawn = false;
+      setPile(deckArr.length, true);
+      layout(); refreshCounts(); updateUI();
+      if (sv.fin) { if (G.close) concludeClose(); else startFinal(); return true; }
+      if (sv.cur === "me" && sv.drawn) {
+        G.drawn = true;
+        G.te = sv.te || null; G.must = !!sv.must;
+        Object.entries(plates).forEach(([k, pl]) => pl.classList.toggle("turn", k === "me"));
+        setBeam("me");
+        btnEnd.disabled = false;
+        myStatus();
+        updateUI();
+      } else turn();
+      return true;
+    } catch (e) {
+      console.error("[restore]", e);
+      clearSave();
+      return false;
+    }
+  }
+
+  // tap area kosong di meja saat satu kartu terpilih = buang kartu itu
+  function tapDiscard(h) {
+    if (phase !== "playing" || G.cur !== "me") return toast("Belum giliranmu");
+    if (!G.drawn) return toast("Ambil kartu dari tumpukan dulu");
+    if (G.must) return mustClose(h);
+    if (h.data.r === "JK") return toast("Joker tidak boleh dibuang");
+    holdDiscard(h);
+  }
+  // ---------- tahan 3 detik sebelum kartu benar-benar dibuang (bisa dibatalkan) ----------
+  const HOLD_S = 3;       // batal buang
+  const HOLD_EAT_S = 5;   // batal makan
+  function endHold() {
+    const H = hold;
+    if (!H) return null;
+    clearInterval(H.iv);
+    hold = null;
+    btnEnd.classList.remove("cd");
+    btnEnd.innerHTML = H.icon;
+    return H;
+  }
+  function holdDiscard(h) {
+    if (hold) return;
+    const ep = epoch, orig = hands.me.slice(), icon = btnEnd.innerHTML, old = snapMe();
+    hands.me = hands.me.filter((x) => x !== h);
+    hands.me.forEach((x, i) => { x.idx = i; });
+    clearSel();
+    h.el.classList.remove("mine", "sel");
+    const k = discEls.length, slot = discSlot(k);
+    h.el.style.zIndex = 3 + k;
+    moveTo(h.el, slot.x, slot.y, discW(), slot.rot);
+    relayoutMe(old);
+    refreshCounts();
+    let n = HOLD_S;
+    hold = { h, orig, icon, iv: null };
+    btnEnd.classList.add("cd");
+    btnEnd.innerHTML = n;
+    btnEnd.disabled = false;
+    updateUI();
+    setStatus("Kartu dibuang · tekan hitungan untuk batal");
+    hold.iv = setInterval(() => {
+      if (ep !== epoch) { endHold(); return; }
+      if (--n > 0) { btnEnd.textContent = n; return; }
+      endHold();
+      if (ONLINE) {
+        // kartu "diadopsi" jadi buangan supaya tidak ada lompatan saat server mengonfirmasi
+        discData.push(h.data); discBy.push("me"); discEls.push({ el: h.el });
+        srv("remiDiscard", { card: h.data.id }).then((ok) => {
+          if (ok) return;
+          discData.pop(); discBy.pop(); discEls.pop();
+          hands.me = orig;
+          hands.me.forEach((x, i) => { x.idx = i; });
+          h.el.classList.add("mine");
+          layout(); refreshCounts(); updateUI();
+          resyncFn && resyncFn();
+        });
+      } else {
+        btnEnd.disabled = true;
+        doDiscard("me", h);
+      }
+    }, 1000);
+  }
+  // simpan kondisi sebelum makan supaya bisa dibatalkan (offline)
+  function snapEat() {
+    return {
+      hands: hands.me.map((h) => ({ h, idx: h.idx, row: h.row })),
+      discEls: discEls.slice(), discData: discData.slice(), discBy: discBy.slice(),
+      melds: (melds.me || []).slice(),
+      G: { ate: G.ate, eaten: { ...G.eaten }, te: G.te, open: { ...G.open }, drawn: G.drawn, must: G.must },
+      peek: [...peekSet],
+      sel: hands.me.filter((h) => h.el.classList.contains("sel")).map((h) => h.el),
+      btnDis: btnEnd.disabled,
+    };
+  }
+  // setelah kartu selesai makan & terpisah di samping: hitung 3 detik di tombol yang sama, tap = batal makan
+  function holdAfterEat(sn) {
+    if (hold) return;
+    const ep = epoch, icon = btnEnd.innerHTML;
+    let n = HOLD_EAT_S;
+    hold = { eatDone: true, snap: sn, icon, iv: null };
+    btnEnd.classList.add("cd");
+    btnEnd.innerHTML = n;
+    btnEnd.disabled = false;
+    btnEat.disabled = true;
+    updateUI();
+    hold.iv = setInterval(() => {
+      if (ep !== epoch) { endHold(); return; }
+      if (--n > 0) { btnEnd.textContent = n; return; }
+      endHold();
+      btnEnd.disabled = false;
+      updateUI();
+    }, 1000);
+  }
+  function undoEat(sn) {
+    const els = new Set([...sn.hands.map((x) => x.h.el), ...sn.discEls.map((x) => x.el)]);
+    const olds = new Map([...els].map((el) => [el, cardRect(el)]));
+    els.forEach((el) => {
+      el.getAnimations().forEach((a) => a.cancel());
+      el._undo = true;
+      el.style.transition = "none";
+      el.classList.remove("meld", "mine", "sel", "glow");
+    });
+    hands.me = sn.hands.map((x) => { x.h.idx = x.idx; x.h.row = x.row; return x.h; });
+    discEls = sn.discEls.slice(); discData = sn.discData.slice(); discBy = sn.discBy.slice();
+    melds.me = sn.melds.slice();
+    Object.assign(G, { ate: sn.G.ate, eaten: { ...sn.G.eaten }, te: sn.G.te, open: { ...sn.G.open }, drawn: sn.G.drawn, must: sn.G.must });
+    hands.me.forEach((h) => h.el.classList.add("mine"));
+    sn.sel.forEach((el) => el.classList.add("sel"));
+    peekSet.clear();
+    sn.peek.forEach((el) => { peekSet.add(el); el.classList.add("glow"); });
+    layout();
+    els.forEach((el) => {
+      const o = olds.get(el), c = cardRect(el), lift = el.classList.contains("sel") ? -10 : 0;
+      el.animate([
+        { transform: `translate(${o.x - c.x}px, ${o.y - c.y}px) rotate(${o.r}deg) scale(${o.w / c.w})` },
+        { transform: `translate(0px, ${lift}px) rotate(${c.r}deg) scale(1)` },
+      ], { duration: 360, easing: "cubic-bezier(.25,.8,.3,1)" });
+    });
+    const ep = epoch;
+    setTimeout(() => { if (ep === epoch) els.forEach((el) => (el.style.transition = "")); }, 460);
+    refreshCounts();
+    updateHover();
+    btnEnd.disabled = sn.btnDis;
+    updateUI();
+    if (G.cur === "me") myStatus();
+    savePlay(G.cur, G.drawn);
+  }
+  // (online) makan baru dikirim ke server setelah hitungan habis, bisa dibatalkan lewat tombol yang sama (btnEnd)
+  function holdEat(commit) {
+    if (hold) return;
+    const ep = epoch, icon = btnEnd.innerHTML, wasDisabled = btnEnd.disabled;
+    let n = HOLD_EAT_S;
+    hold = { eat: true, icon, wasDisabled, iv: null };
+    btnEnd.classList.add("cd");
+    btnEnd.innerHTML = n;
+    btnEnd.disabled = false;
+    btnEat.disabled = true;
+    hold.iv = setInterval(() => {
+      if (ep !== epoch) { endHold(); return; }
+      if (--n > 0) { btnEnd.textContent = n; return; }
+      endHold();
+      btnEnd.disabled = wasDisabled;
+      commit();
+    }, 1000);
+  }
+  function undoHold() {
+    const H = endHold();
+    if (!H) return;
+    if (H.eatDone) return undoEat(H.snap);
+    if (H.eat) {   // batal makan (online): belum dikirim, cukup kembalikan tombol
+      btnEnd.disabled = H.wasDisabled;
+      updateEat();
+      if (G.cur === "me") myStatus();
+      return;
+    }
+    const old = snapMe(), el = H.h.el;
+    old.set(H.h, { x: parseFloat(el.style.left) + el._w / 2, y: parseFloat(el.style.top) + (el._w * RATIO) / 2, r: parseFloat(el.style.getPropertyValue("--r")) || 0 });
+    hands.me = H.orig;
+    hands.me.forEach((x, i) => { x.idx = i; });
+    el.classList.add("mine");
+    relayoutMe(old, H.h);
+    refreshCounts();
+    updateUI();
+    btnEnd.disabled = false;
+    myStatus();
+    if (ONLINE && resyncFn) resyncFn();
+  }
+
+  function resetAll() {
+    epoch++;
+    endHold();
+    clearSave();
+    if (SC.wait) { SC.wait = null; saveScore(); }
+    cancelDrag();
+    closeSheet();
+    stage.querySelectorAll(":scope > .pc").forEach((e) => e.remove());
+    hands = {}; scat = []; discEls = []; discData = []; discBy = []; clearCheck(); stage.querySelectorAll(".ptb").forEach((e) => e.remove()); deckArr = []; melds = {};
+    showEndNote(""); hideRound(); Object.keys(bubbles).forEach(clearBubble); shuffleN = 0; stockMode = false; customRows = false; multi = false; peekSet.clear(); updateHover();
+    lastRes = null;
+    G.cur = null; G.drawn = false; G.open = {}; G.fin = {}; G.ate = false; G.eaten = {}; G.close = null; G.te = null; G.must = false; btnClose.hidden = true; lastVoid = false; lastK = []; lastWhy = ""; G.dealer = pickDealer(); setEndMode(false);
+    setBeam(null);
+    Object.values(plates).forEach((p) => p.classList.remove("turn"));
+    applyPilePose(true);
+    phase = "gather";
+    gatherLeft = TOTAL;
+    btnEnd.disabled = true;
+    setPile(0, true);
+    if (!G.dealer) {
+      gatherLeft = 0;
+      setPile(TOTAL, true);
+      layout(); refreshCounts(); refreshPts(); updateUI();
+      return autoDeal();
+    }
+    spawnScatter(newDeck());
+    layout();
+    refreshCounts();
+    refreshPts();
+    updateUI();
+    if (G.dealer === "me") {
+      // kamu yang kalah: kumpulkan kartu dengan tap satu per satu, lalu kocok dan bagi sendiri
+      setStatus(`Tap kartu · sisa ${gatherLeft}`);
+    } else {
+      setStatus(`${nm(G.dealer)} mengumpulkan kartu…`);
+      autoCollect();
+    }
+  }
+
+  // ---------- emoji & ekspresi bot (sama seperti mode Poker) ----------
+  const EMOJIS = ["😂", "😎", "😡", "😭"];
+  const bubbles = {}, lastEmo = {};
+  let lastSent = 0;
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const botList = () => seatIds().filter((x) => x !== "me");
+
+  function clearBubble(seat) { bubbles[seat]?.remove(); delete bubbles[seat]; }
+  function bubble(seat, text, ms, cls = "") {
+    const p = plates[seat];
+    if (!p) return;
+    clearBubble(seat);
+    const x = parseFloat(p.style.left), y = parseFloat(p.style.top), below = seat === "top";
+    const el = document.createElement("div");
+    el.className = "emo " + cls + (below ? " below" : "");
+    el.textContent = text;
+    el.style.left = x + "px";
+    el.style.top = (below ? y + 18 : y - 18) + "px";
+    if (ms) el.style.setProperty("--emo-ms", ms + "ms");
+    stage.appendChild(el);
+    bubbles[seat] = el;
+    if (ms) setTimeout(() => { if (bubbles[seat] === el) clearBubble(seat); }, ms);
+  }
+  const showEmoji = (seat, e) => bubble(seat, e, 2600);
+
+  function sendEmoji(e) {
+    const now = Date.now();
+    if (now - lastSent < 1200) return;
+    lastSent = now;
+    if (ONLINE) return emoSend && emoSend(e);
+    showEmoji("me", e);
+    botsReplyTo(e);
+  }
+
+  // tekan badge jumlah kartu milikmu: 4 emoji muncul, geser jari ke emoji lalu lepas
+  function bindEmoji(badge) {
+    let menu = null, opts = [], hot = -1;
+    const close = () => { menu?.remove(); menu = null; hot = -1; };
+    badge.addEventListener("click", (e) => e.stopPropagation());
+    badge.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      close();
+      badge.setPointerCapture(e.pointerId);
+      const sr = stage.getBoundingClientRect(), br = badge.getBoundingClientRect();
+      const cx = br.left + br.width / 2 - sr.left, cy = br.top + br.height / 2 - sr.top, R = 88;
+      menu = document.createElement("div");
+      menu.className = "emo-menu";
+      opts = EMOJIS.map((em, i) => {
+        const a = ((-66 + i * 44) * Math.PI) / 180;
+        const ox = Math.max(32, Math.min(S.W - 32, cx + R * Math.sin(a))), oy = Math.max(32, cy - R * Math.cos(a));
+        const el = document.createElement("div");
+        el.className = "emo-opt";
+        el.textContent = em;
+        el.style.left = ox + "px"; el.style.top = oy + "px";
+        menu.appendChild(el);
+        return { el, x: sr.left + ox, y: sr.top + oy };
+      });
+      stage.appendChild(menu);
+      buzz(8);
+    });
+    badge.addEventListener("pointermove", (e) => {
+      if (!menu) return;
+      let best = -1, bd = 40;
+      opts.forEach((o, i) => { const d = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (d < bd) { bd = d; best = i; } });
+      if (best !== hot) { hot = best; opts.forEach((o, i) => o.el.classList.toggle("hot", i === best)); if (best >= 0) buzz(6); }
+    });
+    badge.addEventListener("pointerup", () => { const h = hot; close(); if (h >= 0) sendEmoji(EMOJIS[h]); });
+    badge.addEventListener("pointercancel", close);
+  }
+
+  // bot ikut berekspresi (tidak spam: jeda minimal per bot, kecuali force)
+  function botEmote(id, e, delay = 700, force = false) {
+    if (ONLINE || id === "me" || !plates[id]) return;
+    const now = Date.now();
+    if (!force && now - (lastEmo[id] || 0) < 7000) return;
+    lastEmo[id] = now + delay;
+    const ep = epoch;
+    setTimeout(() => { if (ep === epoch && plates[id]) showEmoji(id, e); }, delay);
+  }
+  function botsReplyTo(e) {
+    if (ONLINE || Math.random() > 0.6) return;
+    const map = { "😂": ["😂", "😎", "😡"], "😎": ["😡", "😭", "😂"], "😡": ["😡", "😂", "😭"], "😭": ["😂", "😎"] };
+    botEmote(rnd(botList()), rnd(map[e]), 900 + Math.random() * 1400, true);
+  }
+  // reaksi bot terhadap kejadian di meja
+  function react(kind, d = {}) {
+    const others = botList().filter((b) => b !== d.id);
+    if (kind === "eat") {
+      if (d.id !== "me" && Math.random() < 0.35) botEmote(d.id, rnd(["😎", "😂"]), 900);
+      if (d.victim && d.victim !== d.id && Math.random() < 0.55) botEmote(d.victim, rnd(["😡", "😭"]), 1300);
+      else if (d.id === "me" && others.length && Math.random() < 0.15) botEmote(rnd(others), "😂", 1200);
+    } else if (kind === "meld") {
+      if (d.id !== "me" && Math.random() < 0.15) botEmote(d.id, "😎", 800);
+    } else if (kind === "close") {
+      if (d.id !== "me") botEmote(d.id, rnd(["😎", "😂"]), 700, true);
+      if (d.victim) botEmote(d.victim, rnd(["😡", "😭"]), 1100, true);
+      others.filter((b) => b !== d.victim).forEach((b) => { if (Math.random() < 0.5) botEmote(b, rnd(["😭", "😡", "😂"]), 900 + Math.random() * 900); });
+    } else if (kind === "end") {
+      (d.k || []).forEach((b) => botEmote(b, rnd(["😡", "😭"]), 250 + Math.random() * 500, true));
+      (d.crossed || []).forEach((b) => botEmote(b, "😎", 400 + Math.random() * 400, true));
+      if (d.loser && !(d.k || []).includes(d.loser)) botEmote(d.loser, rnd(["😭", "😡"]), 300 + Math.random() * 400, true);
+      if (d.winner && Math.random() < 0.7) botEmote(d.winner, "😎", 500 + Math.random() * 400, true);
+    }
+  }
+
+  // mode berpikir bot: kadang 2-5 detik, lebih sering saat situasi genting (bisa makan, bisa nutup, tumpukan hampir habis)
+  let thinkOn = true;
+  try { thinkOn = localStorage.getItem("remi_think") !== "0"; } catch (e) {}
+  const btnThink = $("btnThink");
+  const paintThink = () => { btnThink.classList.toggle("on", thinkOn); btnThink.classList.toggle("off", !thinkOn); };
+  paintThink();
+  btnThink.onclick = () => {
+    thinkOn = !thinkOn;
+    try { localStorage.setItem("remi_think", thinkOn ? "1" : "0"); } catch (e) {}
+    paintThink();
+    toast(thinkOn ? "Mode berpikir bot: aktif" : "Mode berpikir bot: nonaktif, bot langsung main");
+  };
+  function thinkMs(id) {
+    if (!thinkOn) return 900 + Math.random() * 500;
+    const hard = !!(botWin(id) || botEat(id) || findHandSeri(hands[id].map((x) => x.data)) || deckArr.length <= 6);
+    if (Math.random() < (hard ? 0.7 : 0.22)) return 2000 + Math.random() * 3000;
+    return 900 + Math.random() * 500;
+  }
+
+  // ---------- event ----------
+  deckEl.addEventListener("pointerdown", (e) => {
+    if (phase === "shuffle" && G.dealer === "me") { e.preventDefault(); shuffleTap(); }
+    else if (phase === "deal" && pileN > 0) startDrag(e);
+    else if (phase === "playing" && G.cur === "me" && !G.drawn && deckArr.length) {
+      e.preventDefault();
+      if (ONLINE) return srv("remiDraw", {});
+      G.drawn = true;
+      drawCard("me");
+      // kartu terakhir tapi isinya Joker semua dan tidak bisa ditutup: tidak ada yang bisa dibuang
+      if (!deckArr.length && hands.me.every((x) => x.data.r === "JK") && !bestClose("me")) return startFinal();
+      savePlay();
+      btnEnd.disabled = false;
+      myStatus();
+      if (!deckArr.length) toast("Kartu terakhir · nutup/gim kalau bisa, atau buang");
+      updateUI();
+    }
+  });
+
+  let noClick = false;
+  stage.addEventListener("pointerdown", (e) => {
+    noClick = false;
+    if (!inPlay() || hold) return;
+    const el = e.target.closest(".pc.mine");
+    const h = el && hands.me.find((x) => x.el === el);
+    if (!h) return;
+    const sx = e.clientX, sy = e.clientY, g = geom("me"), r = parseFloat(el.style.getPropertyValue("--r")) || 0;
+    let moved = false;
+    const lift0 = el.classList.contains("sel") ? -10 : 0;
+    const from0 = cardPos(g, hands.me.indexOf(h), hands.me.length);
+    const mv = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 8) return;
+      if (!moved) { moved = true; el.style.transition = "none"; el.style.zIndex = 60; }
+      el.style.transform = `translate(${dx}px, ${dy + lift0}px) rotate(${r}deg) scale(1.08)`;
+      stage.classList.toggle("throwing", from0.y + dy + lift0 < throwY());
+    };
+    const up = (ev) => {
+      
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      stage.classList.remove("throwing");
+      if (!moved) return;
+      noClick = true;
+      const px = from0.x + ev.clientX - sx, py = from0.y + ev.clientY - sy + lift0;
+      if (py < throwY()) { if (multi) return snapBack(h, px, py, r); return dropToTable(h, px, py, r); }
+      const old = snapMe();
+      old.set(h, { x: px, y: py, r });
+      el.style.transition = "none"; el.style.transform = "";
+      moveCard(h, px, py);
+      relayoutMe(old, h);
+      if (G.cur) savePlay();
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  });
+
+  stage.addEventListener("click", (e) => {
+    if (noClick) { noClick = false; return; }
+    if (e.target.closest("#deck")) return;
+    if (hold) return;
+    const dc = e.target.closest(".pc");
+    if (dc && discEls.some((s) => s.el === dc)) {
+      if (peekSet.has(dc)) { peekSet.delete(dc); dc.classList.remove("glow"); }
+      else { peekSet.add(dc); dc.classList.add("glow"); }
+      updateHover();
+      return;
+    }
+    if (phase === "final" || phase === "ended") {
+      const m = e.target.closest(".pc.mine");
+      if (m) { m.classList.toggle("sel"); updateEat(); return; }
+      if (dc && oppEl(dc)) { dc.classList.toggle("glow"); return; }
+      clearPeek(); clearOpp();
+      clearSel();
+      return;
+    }
+    if (phase === "playing") {
+      const m = e.target.closest(".pc.mine");
+      if (m) {   // tap kartu = pilih atau cabut, tanpa batas jumlah
+        m.classList.toggle("sel");
+        updateEat();
+        if (G.cur === "me") { if (multi) setStatus("Pilih kartu meja lalu tap Makan"); else myStatus(); }
+        return;
+      }
+      const sel1 = selected();
+      // satu kartu terpilih + tap area kosong di meja (di atas garis buang) = buang.
+      // Kartu buangan, kartu turun, dan tumpukan adalah elemen lain, jadi tidak bentrok dengan hover.
+      if (sel1.length === 1 && !e.target.closest(".pc") && e.clientY - stage.getBoundingClientRect().top < throwY()) {
+        if (peekSet.size) { clearPeek(); return; }   // hover meja aktif: tap kosong cuma mematikan hover
+        return tapDiscard(sel1[0]);
+      }
+      if (selected().length) {   // tap di luar area meja = batalkan pilihan
+        clearSel(); clearPeek();
+        if (G.cur === "me") myStatus();
+        return;
+      }
+    }
+    if (clearPeek() && !e.target.closest(".pc.mine")) return;
+    if (phase === "gather") {
+      if (G.dealer !== "me") return;
+      const c = e.target.closest(".pc.gx");
+      if (c) collect(c);
+    } else if (phase === "playing") {
+    }
+  });
+
+  btnEnd.onclick = () => {
+    if (hold) return undoHold();
+    if (ONLINE && room && room.state && broken(room.state) && room.state.phase !== "ended") return srv("remiStart", {});
+    if (phase === "final") {
+      if (G.fin.me) return;
+      btnEnd.disabled = true;
+      clearSel(); clearPeek();
+      return finalAuto("me");
+    }
+    if (phase !== "playing" || G.cur !== "me" || !G.drawn) return;
+    if (selected().length > 1) return toast("Pilih satu kartu saja untuk dibuang");
+    const h = hands.me.find((x) => x.el.classList.contains("sel"));
+    if (!h) return toast("Pilih satu kartu dulu");
+    if (G.must) return mustClose(h);
+    if (h.data.r === "JK") return toast("Joker tidak boleh dibuang");
+    holdDiscard(h);
+  };
+  btnEat.onclick = commitMulti;
+  btnClose.onclick = async () => {
+    const mine = () => phase === "playing" && G.cur === "me" && G.drawn && !G.close && !hold;
+    if (!mine()) return;
+    // satu kartu terpilih = jadi kartu tutup; tidak ada = dipilihkan yang nilainya tertinggi
+    const sel = selected(), c = bestClose("me", sel.length === 1 ? sel[0] : null);
+    if (!c) return toast("Kartu itu tidak bisa jadi kartu tutup");
+    const d = c.h.data, name = d.r === "JK" ? "Joker" : d.r + d.s, ep = epoch;
+    if (!(await confirmBox(c.gim ? "GIM?" : "NUTUP?", `Buang ${name} sebagai kartu tutup · ${closeLabel(c)}`, "Ya, tutup"))) return;
+    if (ep !== epoch || !mine()) return;
+    clearSel(); clearPeek();
+    doClose("me", c);
+  };
+  btnReset.onclick = async () => {
+    if (!(await confirmBox("ULANG PERMAINAN?", "Permainan yang sedang berjalan dan semua nilai akan dihapus. Mulai lagi dari awal.", "Ya, ulang"))) return;
+    wipeAll();
+    resetAll();
+  };
+  btnScore.onclick = openSheet;
+
+  function showNames(on) {
+    stage.classList.toggle("names", on);
+    btnPlayers.classList.toggle("hold", on);
+    if (on) refreshPts();
+    seatIds().forEach(placePlate);
+  }
+  btnPlayers.addEventListener("pointerdown", (e) => { e.preventDefault(); btnPlayers.setPointerCapture?.(e.pointerId); showNames(true); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => btnPlayers.addEventListener(t, () => showNames(false)));
+
+  $("btnExit").onclick = async () => {
+    if (ONLINE) return leaveOnline();
+    if (!(await confirmBox("KELUAR?", "Permainan yang sedang berjalan dan semua nilai akan dihapus.", "Ya, keluar"))) return;
+    wipeAll();
+    location.href = "lobby.html";
+  };
+  stage.addEventListener("contextmenu", (e) => e.preventDefault());
+  window.addEventListener("resize", layout);
+  dotsEl.innerHTML = "<i></i>".repeat(SHUFFLE_TAPS);
+
+
+  // ================= MODE ONLINE =================
+  // Server (Cloud Functions) pegang dek, giliran, dan aturan; meja ini hanya menampilkannya.
+  async function srv(name, data) {
+    if (busyCall || !callFn) return false;
+    busyCall = true;
+    try {
+      await callFn(name)({ roomId: CODE, ...(data || {}) });
+      return true;
+    } catch (e) {
+      console.error("[" + name + "]", e.code, e.message);
+      tt(e.message || "Terjadi kesalahan.");
+      layout();
+      refreshUi && refreshUi();
+      return false;
+    } finally { busyCall = false; }
+  }
+
+  async function leaveOnline() {
+    if (!(await confirmBox("KELUAR?", "Kamu keluar dari room dan meja ini.", "Ya, keluar"))) return;
+    try { await callFn("leaveRoom")({}); location.replace("lobby.html"); }
+    catch (e) { tt(e.message || "Gagal keluar."); }
+  }
+
+  async function startOnline() {
+    const V = "https://www.gstatic.com/firebasejs/10.14.1/";
+    const [{ auth, db, functions }, A, F, C] = await Promise.all([
+      import("./firebase-config.js"), import(V + "firebase-auth.js"),
+      import(V + "firebase-firestore.js"), import(V + "firebase-functions.js"),
+    ]);
+    callFn = (n) => C.httpsCallable(functions, n);
+
+    let hand = null, shown = null, seatKey = "", endShown = 0, seatOf = {}, uidOf = {};
+    const emoSubs = {};
+    $("btnReset").classList.add("hidden");
+    $("btnThink").classList.add("hidden");
+    document.querySelector(".ttl .demo").textContent = "Room " + CODE;
+    setStatus("Memuat meja…");
+
+    emoSend = (e) => {
+      showEmoji("me", e);
+      F.setDoc(F.doc(db, "rooms", CODE, "live", "emoji_" + uid), { e, n: Date.now() }).catch((err) => console.error("[emoji]", err.code));
+    };
+
+    const toData = (id) => {
+      if (id.startsWith("JK")) return { r: "JK", s: "★", red: true, id };
+      const su = id.slice(-1);
+      return { r: id.slice(0, -1), s: su, red: su === "♥" || su === "♦", id };
+    };
+    const mapKeys = (o) => { const m = {}; Object.entries(o || {}).forEach(([u, v]) => { if (seatOf[u]) m[seatOf[u]] = v; }); return m; };
+
+    function setSeats(s) {
+      const key = s.seats.join() + "|" + room.players.map((p) => p.uid + p.name + p.avatar).join();
+      if (key === seatKey) return false;
+      seatKey = key;
+      NP = s.seats.length;
+      PER = NP === 3 ? 9 : 7;
+      const at = Math.max(0, s.seats.indexOf(uid)), order = s.seats.slice(at).concat(s.seats.slice(0, at));
+      seatOf = {}; uidOf = {};
+      seatIds().forEach((seat, i) => {
+        const u = order[i], p = room.players.find((x) => x.uid === u);
+        seatOf[u] = seat; uidOf[seat] = u;
+        PEOPLE[seat] = { name: u === uid ? "Kamu" : (p && p.name) || "Keluar", av: (p && p.avatar) || "♠" };
+      });
+      buildSeats();
+      s.seats.forEach((u) => {
+        if (u === uid || emoSubs[u]) return;
+        let first = true;
+        emoSubs[u] = F.onSnapshot(F.doc(db, "rooms", CODE, "live", "emoji_" + u), (snap) => {
+          const d = snap.data();
+          if (first) { first = false; return; }
+          if (d && EMOJIS.includes(d.e) && seatOf[u]) showEmoji(seatOf[u], d.e);
+        }, () => {});
+      });
+      return true;
+    }
+
+    function buildSC() {
+      const sc = room.scores || { r: [], dl: null };
+      return {
+        r: (sc.r || []).map((r) => { const row = mapKeys(r); if (r.k) row.k = r.k.map((u) => seatOf[u]).filter(Boolean); return row; }),
+        dl: seatOf[sc.dl] || null,
+      };
+    }
+
+    function wipe() {
+      stage.querySelectorAll(":scope > .pc").forEach((e) => e.remove());
+      hands = {}; melds = {}; discEls = []; discData = []; discBy = []; scat = [];
+      seatIds().forEach((id) => (hands[id] = []));
+      peekSet.clear(); customRows = false; multi = false;
+      clearCheck();
+      stage.querySelectorAll(".ptb").forEach((e) => e.remove());
+      showEndNote(""); hideRound(); closeSheet();
+      lastRes = null; lastVoid = false; lastK = []; lastWhy = "";
+      updateHover();
+    }
+
+    // ambil kartu dari tangan (atau buat baru) untuk dijadikan kelompok di samping
+    function takeCard(seat, id) {
+      const hs = hands[seat] || [];
+      let k = hs.findIndex((x) => x.data && x.data.id === id), el = null, from = null, data = toData(id);
+      if (k < 0 && seat !== "me") k = hs.findIndex((x) => !x.data);
+      if (k >= 0) {
+        const it = hs.splice(k, 1)[0];
+        from = cardRect(it.el);
+        if (it.data) { el = it.el; data = it.data; el.classList.remove("mine", "sel", "glow"); }
+        else it.el.remove();
+      }
+      if (!el) { el = mkCard(data, meldW(), true); stage.appendChild(el); }
+      el.classList.add("meld");
+      return { el, data, from };
+    }
+
+    function reconcile(s, deal, anim) {
+      const ids = seatIds(), arrivals = [], dNew = [], fresh = [];
+
+      ids.forEach((seat) => {
+        const want = s.melds[uidOf[seat]] || [], cur = melds[seat] || [];
+        const same = cur.length <= want.length && cur.every((g, i) => g.map((x) => x.data.id).join() === want[i].c.join());
+        let list = cur;
+        if (!same) { cur.forEach((g) => g.forEach((x) => x.el.remove())); list = []; }
+        for (let i = list.length; i < want.length; i++) {
+          const grp = want[i].c.map((id) => takeCard(seat, id));
+          list.push(grp);
+          if (anim) grp.forEach((c) => arrivals.push({ el: c.el, from: c.from || handPt(seat) }));
+        }
+        melds[seat] = list;
+      });
+
+      const gm = geom("me"), mine = hands.me;
+      for (let i = mine.length - 1; i >= 0; i--) if (!hand.cards.includes(mine[i].data.id)) { mine[i].el.remove(); mine.splice(i, 1); }
+      hand.cards.forEach((id) => {
+        if (mine.some((x) => x.data.id === id)) return;
+        const data = toData(id), el = mkCard(data, gm.w, !deal);
+        if (!deal) el.classList.add("mine");
+        stage.appendChild(el);
+        const it = { el, data, idx: mine.length };
+        if (customRows && mine.length) it.row = mine[mine.length - 1].row;
+        mine.push(it);
+        fresh.push(it);
+      });
+      if (deal || (fresh.length && fresh.length === mine.length)) mine.sort((a, b) => sortKey(a.data) - sortKey(b.data));
+      mine.forEach((x, i) => { x.idx = i; });
+      if (anim) fresh.forEach((it) => arrivals.push({ el: it.el, from: { ...stockPos(), r: 0, w: S.wMe * SK } }));
+
+      ids.forEach((seat) => {
+        if (seat === "me") return;
+        const u = uidOf[seat], gg = geom(seat), shw = s.show && s.show[u];
+        if (shw) {
+          if (hands[seat].map((x) => (x.data ? x.data.id : "")).join() !== shw.join()) {
+            hands[seat].forEach((x) => x.el.remove());
+            hands[seat] = shw.map((id, i) => { const d = toData(id), el = mkCard(d, gg.w, true); stage.appendChild(el); return { el, data: d, idx: i }; });
+          }
+        } else {
+          const items = hands[seat], n = s.counts[u];
+          while (items.length > n) items.pop().el.remove();
+          while (items.length < n) { const el = mkCard(null, gg.w); stage.appendChild(el); items.push({ el, data: null, idx: items.length }); }
+          items.forEach((x, i) => { x.idx = i; });
+        }
+      });
+
+      const want = s.disc, sameD = discData.length <= want.length && discData.every((d, i) => d.id === want[i]);
+      if (!sameD) { discEls.forEach((x) => x.el.remove()); discEls = []; discData = []; discBy = []; peekSet.clear(); }
+      for (let i = discData.length; i < want.length; i++) {
+        const d = toData(want[i]), el = mkCard(d, discW(), true);
+        stage.appendChild(el);
+        discEls.push({ el }); discData.push(d); discBy.push(seatOf[s.discBy[i]] || null);
+        if (anim && sameD && discBy[i]) dNew.push({ el, by: discBy[i] });
+      }
+
+      stockMode = true;
+      deckArr = new Array(s.stock);
+      setPile(s.stock);
+      layout();
+      refreshCounts();
+      updateHover();
+
+      dNew.forEach((d) => flyFrom(d.el, handPt(d.by)));
+      arrivals.forEach((a) => flyFrom(a.el, a.from));
+      if (deal) {
+        const P = stockPos();
+        let k = 0;
+        for (let i = 0; i < 9; i++) ids.forEach((seat) => {
+          const it = hands[seat][i];
+          if (!it) return;
+          const c = cardRect(it.el), dl = k++ * 60;
+          it.el.animate([
+            { transform: `translate(${P.x - c.x}px, ${P.y - c.y}px) rotate(0deg) scale(${(S.wMe * SK) / c.w})` },
+            { transform: `translate(0px, 0px) rotate(${c.r}deg) scale(1)` },
+          ], { duration: 380, delay: dl, easing: "cubic-bezier(.25,.8,.3,1)", fill: "backwards" });
+          if (seat === "me") setTimeout(() => it.el.isConnected && flipUp(it.el), dl + 400);
+        });
+      }
+    }
+
+    function applyUi(s, isNew, acted) {
+      phase = s.phase;
+      G.cur = s.turn ? seatOf[s.turn] : null;
+      G.drawn = !!s.drawn; G.must = !!s.must; G.ate = !!s.ate;
+      G.open = mapKeys(s.open); G.eaten = mapKeys(s.eaten); G.fin = mapKeys(s.fin);
+      G.dealer = seatOf[s.dealer] || "me";
+      G.te = s.te ? { by: s.te.by ? seatOf[s.te.by] : null, r: s.te.r, s: s.te.s } : null;
+      G.close = s.close ? { by: seatOf[s.close.by], gim: s.close.gim, pts: s.close.pts, denda: s.close.denda ? { to: seatOf[s.close.denda.to], amt: s.close.denda.amt } : null } : null;
+      SC = buildSC();
+
+      const play = phase === "playing";
+      Object.entries(plates).forEach(([id, p]) => p.classList.toggle("turn", play && id === G.cur));
+      setBeam(play ? G.cur : null);
+      setEndMode(phase === "final");
+      btnEnd.disabled = play ? !(G.cur === "me" && G.drawn) : phase === "final" ? !!G.fin.me : true;
+      refreshPts();
+      updateUI();
+
+      if (play) { if (G.cur === "me") myStatus(); else setStatus(`Giliran ${nm(G.cur)}`); }
+      else if (phase === "final") setStatus(G.fin.me ? "Menunggu pemain lain…" : "Hover kartu jadi seri/tris lalu Makan · tap Selesai kalau sudah");
+
+      if (isNew && play) toast(`${nm(G.cur)} jalan duluan`);
+      if (acted) {
+        const a = s.lastAction, seat = a.uid ? seatOf[a.uid] : null;
+        if (a.type === "eat" && seat && seat !== "me") toast(`${nm(seat)} makan`);
+        else if (a.type === "lay" && seat && seat !== "me" && play) toast(`${nm(seat)} menurunkan kartu`);
+        else if (a.type === "stuck") toast("Semua kartu Joker · masuk tahap akhir");
+        else if (a.type === "close" && G.close) {
+          showPT(G.close.by, closeLabel(G.close), "ok");
+          if (G.close.denda) showPT(G.close.denda.to, `Denda -${G.close.denda.amt}`, "bad");
+        }
+      }
+
+      if (broken(s) && phase !== "ended") {
+        setBeam(null);
+        setStatus("Ada pemain keluar · host bagi ulang");
+        btnEnd.innerHTML = "Bagi Ulang";
+        btnEnd.classList.add("txt");
+        btnEnd.disabled = room.hostUid !== uid;
+      }
+
+      if (phase === "ended" && s.result) {
+        lastRes = {};
+        Object.entries(s.result.res).forEach(([u, r]) => { if (seatOf[u]) lastRes[seatOf[u]] = r; });
+        lastVoid = !!s.result.void;
+        lastK = (s.result.k || []).map((u) => seatOf[u]).filter(Boolean);
+        lastWhy = s.result.why || "";
+        SC.dl = seatOf[s.result.dl] || null;
+        const row = {};
+        seatIds().forEach((id) => (row[id] = lastRes[id] ? lastRes[id].net : 0));
+        showRound(row);
+        showEndNote(WAIT_TEXT);
+        if (endShown !== s.session) { endShown = s.session; setTimeout(() => phase === "ended" && openSheet(), 1400); }
+        else if (sheet.classList.contains("open")) renderSheet();
+      } else if (sheet.classList.contains("open")) renderSheet();
+    }
+    refreshUi = () => { if (room && room.state && shown) applyUi(room.state, false, false); };
+    resyncFn = () => sync();
+
+    function sync() {
+      const s = room && room.state;
+      if (!s) return;
+      if (hold) return;
+      if (setSeats(s)) { shown = null; layout(); }
+      if (!hand || hand.session !== s.session || hand.cards.length !== s.counts[uid]) return;
+      const isNew = !shown || shown.session !== s.session;
+      const acted = !isNew && s.seq > shown.seq;
+      if (isNew) wipe();
+      reconcile(s, isNew && s.seq === 0, !isNew);
+      applyUi(s, isNew && s.seq === 0, acted);
+      shown = { session: s.session, seq: s.seq };
+    }
+
+    A.onAuthStateChanged(auth, (user) => {
+      if (!user) return location.replace("login.html");
+      if (uid) return;
+      uid = user.uid;
+      const fail = (e) => { console.error("[online]", e.code, e); toast("Gagal memuat data: " + e.code); };
+      F.onSnapshot(F.doc(db, "rooms", CODE), (snap) => {
+        room = snap.data();
+        if (!room || !room.playerUids.includes(uid)) return location.replace("lobby.html");
+        if (room.game !== "remi") return location.replace("table.html?room=" + CODE);
+        if (!room.state) return location.replace("room.html?room=" + CODE);
+        sync();
+      }, fail);
+      F.onSnapshot(F.doc(db, "rooms", CODE, "hands", uid), (snap) => { hand = snap.data() || null; sync(); }, fail);
+    });
+  }
+
+  buildSeats();
+  layout();
+  if (ONLINE) startOnline().catch((e) => { console.error("[online]", e); toast("Gagal memuat mode online"); });
+  else if (!restore() && !restoreWait()) resetAll();
+
+  document.fonts?.ready.then(layout);
+})();
+
+  // ---------- tooltip: tahan tombol aksi untuk lihat fungsinya ----------
+  (function () {
+    let tip = null, timer = null, shown = false;
+    const hideTip = () => { clearTimeout(timer); timer = null; if (tip) { tip.remove(); tip = null; } };
+    const fabAt = (x, y) => { const el = document.elementFromPoint(x, y); const b = el && el.closest(".fab"); return b && !b.hidden ? b : null; };
+    function showTip(b) {
+      const text = b.title;
+      if (!text || b.classList.contains("cd")) return;   // saat hitungan batal, tap = batal, tidak perlu tooltip
+      shown = true;
+      tip = document.createElement("div");
+      tip.className = "fab-tip";
+      tip.textContent = text;
+      document.body.appendChild(tip);
+      const r = b.getBoundingClientRect(), w = tip.offsetWidth;
+      tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+      tip.style.top = r.top - tip.offsetHeight - 10 + "px";
+    }
+    document.addEventListener("pointerdown", (e) => {
+      shown = false; hideTip();
+      const b = fabAt(e.clientX, e.clientY);
+      if (b) timer = setTimeout(() => showTip(b), 350);
+    }, true);
+    ["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, hideTip, true));
+    document.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(".fab")) e.preventDefault(); });
+    // tahan lama sampai tooltip muncul = bukan tap, jangan jalankan aksi tombolnya
+    document.addEventListener("click", (e) => {
+      if (shown && e.target.closest && e.target.closest(".fab")) { shown = false; e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+  })();
+</script>
+</body>
+</html>
