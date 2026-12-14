@@ -205,6 +205,10 @@
   .cfm-act { display: flex; gap: 10px; }
   .cfm-act .sbtn { flex: 1; }
   .cfm-act .sbtn.danger { border: none; color: #fff; background: linear-gradient(135deg, #ff4d6d, #c01048); }
+  .pills { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 140; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .lpill { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 99px; background: #12153a; border: 1px solid var(--magenta); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .lpill:not(:has(button)) { padding-right: 14px; }
+  .lpill button { border: 0; border-radius: 99px; padding: 6px 12px; background: var(--line); color: var(--text); font: inherit; cursor: pointer; }
   .fab-tip { position: fixed; z-index: 300; padding: 8px 14px; border-radius: 10px; background: #12153a; border: 1px solid var(--cyan); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px rgba(25,242,255,.3); animation: fabTipIn .15s ease-out; }
   @keyframes fabTipIn { from { opacity: 0; transform: translateY(4px); } }
   .fab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -290,7 +294,7 @@
   const ONLINE = !!CODE;
   let NP = [3, 4].includes(_qn) ? _qn : 4;
   let PER = NP === 3 ? 9 : 7;
-  let room = null, uid = null, callFn = null, busyCall = false, emoSend = null, refreshUi = null;
+  let room = null, uid = null, callFn = null, busyCall = false, emoSend = null, refreshUi = null, hooks = {};
   const broken = (s) => !!room && (s.seats.length !== room.players.length || s.seats.some((u) => !room.playerUids.includes(u)));
   const TOTAL = 55, SHUFFLE_TAPS = 10, RATIO = 1.4;
   const SUITS = [{ s: "♠", red: false }, { s: "♥", red: true }, { s: "♦", red: true }, { s: "♣", red: false }];
@@ -1901,8 +1905,9 @@
     if (!b) return;
     const a = b.dataset.a;
     if (a === "close") closeSheet();
-    else if (a === "next") { closeSheet(); if (ONLINE) srv("remiStart", {}); else resetAll(); }
+    else if (a === "next") { closeSheet(); if (ONLINE) { if (room && room.players.length < 3) return hooks.short(true); srv("remiStart", {}); } else resetAll(); }
     else if (a === "clear") {
+      if (ONLINE) { closeSheet(); return hooks.reset(); }   // online: reset harus disetujui semua pemain
       if (!b.classList.contains("arm")) {
         b.classList.add("arm");
         b.textContent = "Tap lagi untuk hapus semua nilai";
@@ -1920,12 +1925,13 @@
 
   // ---------- simpan lokal ----------
   // modal konfirmasi bertema (bukan bawaan browser)
-  function confirmBox(title, text, okText) {
+  function confirmBox(title, text, okText, noText = "Batal", locked = false) {
     const box = $("confirm"), yes = $("cfmYes"), no = $("cfmNo"), bg = $("cfmBg");
     if (box.classList.contains("open")) return Promise.resolve(false);
     $("cfmT").textContent = title;
     $("cfmP").textContent = text;
     yes.textContent = okText;
+    no.textContent = noText;
     box.classList.add("open");
     box.setAttribute("aria-hidden", "false");
     return new Promise((res) => {
@@ -1937,7 +1943,7 @@
       };
       yes.onclick = () => done(true);
       no.onclick = () => done(false);
-      bg.onclick = () => done(false);
+      bg.onclick = locked ? null : () => done(false);
     });
   }
   // hapus semua data Remi di cache lokal: game berjalan + semua nilai (mode ini)
@@ -2462,7 +2468,7 @@
 
   btnEnd.onclick = () => {
     if (hold) return undoHold();
-    if (ONLINE && room && room.state && broken(room.state) && room.state.phase !== "ended") return srv("remiStart", {});
+    if (ONLINE && room && room.state && broken(room.state) && room.state.phase !== "ended") { if (room.players.length < 3) return hooks.short(true); return srv("remiStart", {}); }
     if (phase === "final") {
       if (G.fin.me) return;
       btnEnd.disabled = true;
@@ -2535,9 +2541,14 @@
   }
 
   async function leaveOnline() {
-    if (!(await confirmBox("KELUAR?", "Kamu keluar dari room dan meja ini.", "Ya, keluar"))) return;
-    try { await callFn("leaveRoom")({}); location.replace("lobby.html"); }
-    catch (e) { tt(e.message || "Gagal keluar."); }
+    const host = room && room.hostUid === uid;
+    const msg = host ? "Kamu keluar dari room dan meja ini. Host pindah ke pemain lain." : "Keluar perlu persetujuan host. Kamu tetap di permainan sampai host setuju.";
+    if (!(await confirmBox("KELUAR?", msg, host ? "Ya, keluar" : "Minta keluar"))) return;
+    try {
+      const r = await callFn("remiLeave")({ roomId: CODE });
+      if (r.data && r.data.left) location.replace("lobby.html");
+      else tt("Permintaan keluar dikirim ke host");
+    } catch (e) { tt(e.message || "Gagal keluar."); }
   }
 
   async function startOnline() {
@@ -2550,7 +2561,10 @@
 
     let hand = null, shown = null, seatKey = "", endShown = 0, seatOf = {}, uidOf = {};
     const emoSubs = {};
-    $("btnReset").classList.add("hidden");
+    btnReset.classList.add("hidden");   // tampil hanya untuk host (diatur di watchRoom)
+    btnReset.title = "Reset nilai & ulang dari awal";
+    btnReset.setAttribute("aria-label", "Reset nilai");
+    btnReset.onclick = () => askReset();
     $("btnThink").classList.add("hidden");
     document.querySelector(".ttl .demo").textContent = "Room " + CODE;
     setStatus("Memuat meja…");
@@ -2559,6 +2573,97 @@
       showEmoji("me", e);
       F.setDoc(F.doc(db, "rooms", CODE, "live", "emoji_" + uid), { e, n: Date.now() }).catch((err) => console.error("[emoji]", err.code));
     };
+
+    // ---------- keluar disetujui host, pemain kurang, reset nilai bersama ----------
+    const pillsEl = document.createElement("div");
+    pillsEl.className = "pills";
+    document.body.appendChild(pillsEl);
+    function setPill(id, text, btnText, fn) {
+      let el = pillsEl.querySelector(`[data-p="${id}"]`);
+      if (!text) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement("div"); el.className = "lpill"; el.dataset.p = id; el.appendChild(document.createElement("span")); pillsEl.appendChild(el); }
+      el.firstChild.textContent = text;
+      let b = el.querySelector("button");
+      if (btnText) { if (!b) { b = document.createElement("button"); el.appendChild(b); } b.textContent = btnText; b.onclick = fn; }
+      else if (b) b.remove();
+    }
+    // modal yang hanya dijawab lewat tombol (tap luar tidak menjawab), antre kalau modal lain masih terbuka
+    async function modalWait(title, text, ok, no) {
+      while ($("confirm").classList.contains("open")) await new Promise((r) => setTimeout(r, 400));
+      return confirmBox(title, text, ok, no, true);
+    }
+    const shareCode = () => {
+      const link = new URL("lobby.html", location.href).href;
+      window.open("https://wa.me/?text=" + encodeURIComponent(`Ayo gabung main Remi! Kode room: ${CODE}\n${link}`), "_blank");
+    };
+    let leaveWaiting = false, firstRoom = true, deniedSeen = null, votedAt = null, voting = false, asking = false, shortFor = null;
+
+    async function shortModal(force) {
+      if (!room || $("confirm").classList.contains("open")) return;
+      const n = room.players.length;
+      if (!force && shortFor === n) return;
+      shortFor = n;
+      const ok = await confirmBox("PEMAIN KURANG", `Tersisa ${n} pemain, Remi butuh 3 atau 4 pemain. Tunggu teman masuk, atau bagikan kode room ${CODE} lewat WhatsApp.`, "Bagikan kode", "Tunggu", true);
+      if (ok) shareCode();
+    }
+    async function askReset() {
+      if (!room || room.hostUid !== uid) return;
+      if (room.players.length < 3) return shortModal(true);
+      if (!(await confirmBox("RESET NILAI?", "Semua nilai jadi 0 dan permainan diulang dari awal. Semua pemain harus setuju dulu.", "Minta persetujuan"))) return;
+      if (await srv("remiResetAsk", {})) toast("Menunggu persetujuan semua pemain");
+    }
+    async function voteReset(rr) {
+      voting = true;
+      const p = room.players.find((x) => x.uid === rr.by);
+      const ok = await modalWait("RESET NILAI?", `${p ? p.name : "Host"} minta semua nilai jadi 0 dan permainan diulang dari awal. Setuju?`, "Setuju", "Tidak");
+      voting = false; votedAt = rr.at;
+      await srv("remiResetVote", { yes: ok });
+    }
+    async function askLeaves() {
+      if (asking) return;
+      asking = true;
+      try {
+        while (room && room.hostUid === uid && room.leaveReq) {
+          const t = Object.keys(room.leaveReq).find((u) => room.playerUids.includes(u) && !answered.has(u + ":" + room.leaveReq[u]));
+          if (!t) break;
+          const key = t + ":" + room.leaveReq[t], p = room.players.find((x) => x.uid === t);
+          const ok = await modalWait(`${p ? p.name : "Pemain"} MINTA KELUAR`, "Izinkan dia keluar dari meja? Kalau ditolak, dia tetap di permainan.", "Izinkan", "Tolak");
+          answered.add(key);
+          if (!(await srv("remiAnswerLeave", { target: t, allow: ok }))) { answered.delete(key); break; }
+        }
+      } finally { asking = false; }
+    }
+    const answered = new Set();
+    async function cancelLeave() {
+      try { await callFn("remiLeave")({ roomId: CODE, cancel: true }); } catch (e) { tt(e.message || "Gagal membatalkan."); }
+    }
+    hooks.short = shortModal;
+    hooks.reset = askReset;
+
+    function watchRoom() {
+      const mine = !!(room.leaveReq && room.leaveReq[uid]);
+      if (leaveWaiting && !mine) toast("Host menolak permintaan keluar");
+      leaveWaiting = mine;
+      setPill("leave", mine ? "Menunggu persetujuan host…" : "", "Batal", cancelLeave);
+      btnReset.classList.toggle("hidden", room.hostUid !== uid);
+      if (room.hostUid === uid) askLeaves();
+
+      const rd = room.resetDenied;
+      if (firstRoom) deniedSeen = rd ? rd.at : null;
+      else if (rd && rd.at !== deniedSeen) {
+        deniedSeen = rd.at;
+        const p = room.players.find((x) => x.uid === rd.by);
+        toast(`${p ? p.name : "Pemain"} menolak reset nilai`);
+      }
+      const rr = room.resetReq && Date.now() - room.resetReq.at < 120000 ? room.resetReq : null;
+      if (rr && rr.by === uid) setPill("reset", `Menunggu persetujuan reset ${Object.keys(rr.votes || {}).length}/${room.playerUids.length}`);
+      else setPill("reset", "");
+      if (rr && rr.by !== uid && !(rr.votes && rr.votes[uid]) && votedAt !== rr.at && !voting) voteReset(rr);
+
+      if (room.players.length >= 3) shortFor = null;
+      else if (room.state && broken(room.state)) shortModal(false);
+      firstRoom = false;
+    }
 
     const toData = (id) => {
       if (id.startsWith("JK")) return { r: "JK", s: "★", red: true, id };
@@ -2749,7 +2854,7 @@
         setStatus("Ada pemain keluar · host bagi ulang");
         btnEnd.innerHTML = "Bagi Ulang";
         btnEnd.classList.add("txt");
-        btnEnd.disabled = room.hostUid !== uid;
+        btnEnd.disabled = room.players.length < 3 ? false : room.hostUid !== uid;
       }
 
       if (phase === "ended" && s.result) {
@@ -2774,6 +2879,8 @@
       const s = room && room.state;
       if (!s) return;
       if (hold) return;
+      if (!s.seats.includes(uid)) { setPill("join", "Menunggu host bagi ulang…"); return; }   // pemain pengganti: belum punya kursi
+      setPill("join", "");
       if (setSeats(s)) { shown = null; layout(); }
       if (!hand || hand.session !== s.session || hand.cards.length !== s.counts[uid]) return;
       const isNew = !shown || shown.session !== s.session;
@@ -2794,6 +2901,7 @@
         if (!room || !room.playerUids.includes(uid)) return location.replace("lobby.html");
         if (room.game !== "remi") return location.replace("table.html?room=" + CODE);
         if (!room.state) return location.replace("room.html?room=" + CODE);
+        watchRoom();
         sync();
       }, fail);
       F.onSnapshot(F.doc(db, "rooms", CODE, "hands", uid), (snap) => { hand = snap.data() || null; sync(); }, fail);
