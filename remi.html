@@ -1534,14 +1534,40 @@
   // jumlah kartu di tangan setelah makan lalu buang 1
   const eatAfter = (id, run) => hands[id].length - run.used.length + (discData.length - Math.min(...run.sel.map((c) => discData.indexOf(c))) - run.sel.length) - 1;
 
+  // ---------- "harapan" bot saat makan ----------
+  // ada kartu meja yang bisa dimakan murah (1-2 kartu teratas), tapi kadang bot menunda 2-4 giliran dengan harapan
+  // tumpukan makin panjang sehingga sekali makan bisa menyapu rantai kartu meja yang lebih banyak (3+).
+  // Risiko nyata: kartu yang diharapkan bisa keburu dimakan orang lain (bot kesal 😡/😭). Kalau sudah gugup
+  // (giliran habis), lawan hampir menang, atau stok menipis: makan saja yang ada.
+  let botHope = {};
+  const greedOf = (id) => (botGreed[id] === undefined ? (botGreed[id] = 0.35 + Math.random() * 0.6) : botGreed[id]);
   function botEat(id) {
-    const hd = hands[id].map((x) => x.data);
+    const hd = hands[id].map((x) => x.data), runs = [];
     for (let i = discData.length - 1; i >= 0; i--) {
       const run = findRun([discData[i]], hd, !!G.open[id]);
       const left = run ? eatAfter(id, run) : -1;
-      if (run && left >= 0 && left <= PER) return run;
+      if (run && left >= 0 && left <= PER) runs.push({ i, run });
     }
-    return null;
+    const hp = botHope[id];
+    if (hp && !discData.includes(hp.card)) {   // kartu yang diharapkan keburu dimakan orang lain
+      delete botHope[id];
+      botEmote(id, rnd(["😡", "😭"]), 700, true);
+    }
+    if (!runs.length) { delete botHope[id]; return null; }
+    const quick = runs[0], deep = runs[runs.length - 1], chain = (r) => discData.length - r.i;
+    const danger = deckArr.length <= 15 || seatIds().some((o) => o !== id && (hands[o] || []).length <= 3);
+    const cur = botHope[id];
+    if (cur) {
+      cur.n++;
+      if (!danger && chain(deep) < 3 && cur.n <= cur.max) return null;   // masih berharap tumpukan makin panjang
+      delete botHope[id];
+      return chain(deep) >= 3 ? deep.run : quick.run;                    // panen rantai terpanjang
+    }
+    if (!danger && chain(quick) <= 2 && discData.length >= 2 && Math.random() < Math.min(0.6, greedOf(id) * 0.7)) {
+      botHope[id] = { card: discData[quick.i], n: 0, max: 2 + Math.floor(Math.random() * 3) };
+      return null;
+    }
+    return quick.run;
   }
 
   // bot membuang kartu yang paling tidak nyambung (bukan joker). Kartu yang dekat dengan kartu lain
@@ -1568,20 +1594,40 @@
     return best;
   }
 
+  // ---------- "emosi" bot: serakah menunggu kartu tutup lebih tinggi ----------
+  // nutup dengan kartu 50 saat tumpukan masih banyak: kadang bot menunda (membuang kartu tutupnya) dengan harapan
+  // dapat kartu tutup lebih besar. Makin banyak stok & makin serakah wataknya, makin berani. Tiap kali menunda,
+  // bot makin gugup (peluang menunda turun separuh). Lawan hampir habis kartu / stok menipis / kartu tutup besar: langsung nutup.
+  let botGreed = {}, botWaited = {};
+  function botWantsClose(id, c, memo) {
+    if (c.gim || c.pts >= 100) return true;
+    const left = deckArr.length;
+    if (left <= 15) return true;
+    if (seatIds().some((o) => o !== id && (hands[o] || []).length <= 3)) return true;
+    if (memo.v !== undefined) return memo.v;
+    if (botGreed[id] === undefined) botGreed[id] = 0.35 + Math.random() * 0.6;
+    const hope = Math.min(0.65, Math.min(1, (left - 15) / 30) * botGreed[id]) * Math.pow(0.5, botWaited[id] || 0);
+    memo.v = Math.random() >= hope;
+    if (!memo.v) botWaited[id] = (botWaited[id] || 0) + 1;
+    return memo.v;
+  }
+
   function botTurn(id) {
     if (bubbles[id]?.classList.contains("think")) clearBubble(id);   // hanya 💭 yang dihapus, emoji dibiarkan sampai habis sendiri
     const ep = epoch, live = () => ep === epoch && phase === "playing" && G.cur === id;
     const lay = () => { const sr = findHandSeri(hands[id].map((x) => x.data)); if (sr && hands[id].length > sr.length) { layDown(id, [{ kind: "seri", cards: sr }]); return true; } return false; };
+    const memo = {};   // keputusan nutup/menunda dibuat sekali per giliran
     const step2 = () => {
       if (!live()) return;
       const run = botEat(id);
       if (run) doEat(id, run); else if (deckArr.length) drawCard(id);
       setTimeout(() => {
         if (!live()) return;
-        const tryClose = () => { const c = bestClose(id); if (c) doClose(id, c); return !!c; };
+        const tryClose = () => { const c = bestClose(id); if (c && botWantsClose(id, c, memo)) { doClose(id, c); return true; } return false; };
         const after = () => {
           if (!live() || tryClose()) return;
-          const h = botPick(id);
+          const keep = memo.v === false ? bestClose(id)?.h : null;   // menunda nutup: buang kartu tutupnya, bukan kartu dari seri/tris
+          const h = keep || botPick(id);
           if (!h) { if (!deckArr.length) return startFinal(); G.cur = nextOf(id); return turn(); }
           doDiscard(id, h);
         };
@@ -2206,7 +2252,7 @@
     hands = {}; scat = []; discEls = []; discData = []; discBy = []; clearCheck(); stage.querySelectorAll(".ptb").forEach((e) => e.remove()); deckArr = []; melds = {};
     showEndNote(""); hideRound(); Object.keys(bubbles).forEach(clearBubble); shuffleN = 0; stockMode = false; customRows = false; multi = false; peekSet.clear(); updateHover();
     lastRes = null;
-    G.cur = null; G.drawn = false; G.open = {}; G.fin = {}; G.ate = false; G.eaten = {}; G.close = null; G.te = null; G.must = false; btnClose.hidden = true; lastVoid = false; lastK = []; lastWhy = ""; G.dealer = pickDealer(); setEndMode(false);
+    G.cur = null; G.drawn = false; G.open = {}; G.fin = {}; G.ate = false; G.eaten = {}; G.close = null; G.te = null; G.must = false; btnClose.hidden = true; lastVoid = false; lastK = []; lastWhy = ""; G.dealer = pickDealer(); botGreed = {}; botWaited = {}; botHope = {}; setEndMode(false);
     setBeam(null);
     Object.values(plates).forEach((p) => p.classList.remove("turn"));
     applyPilePose(true);
