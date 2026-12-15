@@ -750,10 +750,11 @@
     const far = Math.hypot(px - P0.x, py - P0.y) > 45;
     let best = null, bd = far ? Infinity : zoneR() * 1.15;
     seatIds().forEach((id) => {
-      if ((hands[id] || []).length >= PER) return;
       const g = geom(id), d = Math.hypot(px - g.cx, py - g.cy);
       if (d < bd) { bd = d; best = id; }
     });
+    // meja terdekat sudah penuh: tidak lompat ke pemain lain, kartu balik ke kocokan
+    if (best && (hands[best] || []).length >= PER) return null;
     return best;
   }
 

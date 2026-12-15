@@ -93,6 +93,9 @@
   .plate .pt.neg { color: var(--danger); }
   .plate .pt.gold { color: #ffd23f; }
   .stage.names .plate .pt { display: inline; }
+  .plate .chk { display: none; position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); padding: 2px 10px; border-radius: 99px; background: #0b0e28; border: 1px solid var(--magenta); color: var(--magenta); font-family: var(--font-head); font-size: 11px; font-weight: 900; letter-spacing: .5px; white-space: nowrap; }
+  .plate[data-id="me"] .chk { top: auto; bottom: calc(100% + 4px); }
+  .stage.names .plate .chk.on { display: block; }
   .plate.turn { border-color: var(--cyan); color: var(--cyan); }
   .plate.turn .cnt { outline: 2px solid var(--cyan); outline-offset: 2px; box-shadow: 0 0 14px var(--cyan); }
   .plate.drop .cnt { background: var(--magenta); }
@@ -101,7 +104,7 @@
   .pc.mine { touch-action: none; -webkit-touch-callout: none; }
 
   /* penanda total >= 1000: bintang emas kecil di pojok plate, terlihat semua pemain */
-  .plate .st { display: none; position: absolute; right: -8px; top: -11px; width: 17px; height: 17px; border-radius: 50%; align-items: center; justify-content: center; background: #ffd23f; color: #3a2a00; font-size: 11px; line-height: 1; box-shadow: 0 0 10px rgba(255,210,63,.75); animation: stPop .35s ease-out; }
+  .plate .st { display: none; position: absolute; right: -8px; top: -11px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; align-items: center; justify-content: center; white-space: nowrap; background: #ffd23f; color: #3a2a00; font-size: 10px; letter-spacing: -1px; line-height: 1; box-shadow: 0 0 10px rgba(255,210,63,.75); animation: stPop .35s ease-out; }
   .plate.gold .st { display: flex; }
   /* nilai ronde yang baru selesai, di plate tiap pemain: plus hijau, minus merah */
   .plate .rs { display: none; padding: 1px 8px; border-radius: 99px; border: 1.5px solid currentColor; font-family: var(--font-head); font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; animation: stPop .35s ease-out; }
@@ -209,6 +212,9 @@
   .lpill { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 99px; background: #12153a; border: 1px solid var(--magenta); font-size: 13px; font-weight: 700; white-space: nowrap; }
   .lpill:not(:has(button)) { padding-right: 14px; }
   .lpill button { border: 0; border-radius: 99px; padding: 6px 12px; background: var(--line); color: var(--text); font: inherit; cursor: pointer; }
+  .pinfo { position: fixed; z-index: 250; padding: 10px 14px; border-radius: 12px; background: #12153a; border: 1px solid var(--cyan); color: var(--text); font-size: 13px; line-height: 1.5; white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px rgba(25,242,255,.3); }
+  .pinfo b { color: var(--cyan); font-size: 14px; }
+  .pinfo .pchk { color: var(--magenta); font-weight: 700; }
   .fab-tip { position: fixed; z-index: 300; padding: 8px 14px; border-radius: 10px; background: #12153a; border: 1px solid var(--cyan); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px rgba(25,242,255,.3); animation: fabTipIn .15s ease-out; }
   @keyframes fabTipIn { from { opacity: 0; transform: translateY(4px); } }
   .fab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -316,6 +322,7 @@
   let deckArr = [], hands = {}, plates = {}, zones = {}, scat = [], discEls = [], discData = [], discBy = [], stockMode = false, customRows = false, peekSet = new Set(), melds = {};
   let lastRes = null, lastVoid = false, lastK = [], lastWhy = "";
   const S = { W: 0, H: 0, wMe: 64, wOp: 36 };
+  let revEls = [];   // sisa tumpukan yang dibuka satu-satu setelah ronde selesai
   let hold = null, resyncFn = null;   // hold = kartu yang baru dibuang & masih bisa dibatalkan
   const G = { cur: null, drawn: false, dealer: "me", open: {}, fin: {}, eaten: {}, close: null, te: null, must: false };
 
@@ -344,6 +351,9 @@
     (hands[id] || []).forEach((x) => { if (x.data.r === "JK") jk++; else hand += cardVal(x.data); });
     return { meld, hand, jk, net: meld - hand - JOKER_PENALTY * jk };
   }
+  // jumlah bintang = kelipatan 1000 (2000 = 2 bintang, dst); lebih dari 5 diringkas ★×n
+  const starN = (t) => (t >= GOAL ? Math.floor(t / GOAL) : 0);
+  const starTxt = (n) => (n > 5 ? "★×" + n : "★".repeat(n));
   // total + penanda 1000: angka di plate (saat tombol nama ditahan) dan bintang emas di pojok plate
   function refreshPts() {
     seatIds().forEach((id) => {
@@ -353,10 +363,12 @@
       e.textContent = fmt(t);
       e.className = "pt " + (g ? "gold" : cls(t));
       p.classList.toggle("gold", g);
+      const st = p.querySelector(".st"), sn = starN(t), stx = starTxt(sn);
+      if (st && st.textContent !== stx) { st.textContent = stx; if (sn) { st.style.animation = "none"; void st.offsetWidth; st.style.animation = ""; } }
     });
   }
   // sel total di tabel: emas + bintang kalau >= 1000
-  const totCell = (n) => `<span class="${n >= GOAL ? "gold" : cls(n)}">${fmt(n)}${n >= GOAL ? " ★" : ""}</span>`;
+  const totCell = (n) => `<span class="${n >= GOAL ? "gold" : cls(n)}">${fmt(n)}${n >= GOAL ? " " + starTxt(starN(n)) : ""}</span>`;
 
   // senter giliran: sorot dari tengah meja ke pemain yang jalan (sama seperti mode Poker)
   const beam = document.createElement("div");
@@ -642,7 +654,9 @@
     setTimeout(() => e.remove(), 5000);
   }
   // penanda nutup (hijau) dan denda (merah) di dekat plate pemain yang bersangkutan, 5 detik
-  function showPT(id, text, kind) {
+  // sticky = tidak hilang sendiri (keterangan nutup/gim/denda) sampai pemain menekan Selesai atau ronde baru
+  const clearPT = () => stage.querySelectorAll(".ptb").forEach((e) => e.remove());
+  function showPT(id, text, kind, sticky) {
     stage.querySelectorAll(`.ptb[data-id="${id}"]`).forEach((e) => e.remove());
     const e = document.createElement("div"), g = geom(id);
     e.className = "ptb " + kind;
@@ -652,9 +666,46 @@
     const hw = e.offsetWidth / 2 + 6;
     e.style.left = Math.max(hw, Math.min(S.W - hw, g.plate[0])) + "px";
     e.style.top = g.plate[1] + (id === "me" ? -32 : 32) + "px";
+    if (sticky) return;
     setTimeout(() => e.classList.add("out"), 4600);
     setTimeout(() => e.remove(), 5000);
   }
+  // ---------- tahan kartu / plate pemain lain: nama, total poin, dan keterangan check (kalau ada) ----------
+  (function () {
+    let timer = null, box = null;
+    const hide = () => { clearTimeout(timer); timer = null; if (box) { box.remove(); box = null; } };
+    const ownerOf = (t) => {
+      const card = t.closest && t.closest(".pc");
+      for (const id of seatIds()) {
+        if (id === "me") continue;
+        if (plates[id] && plates[id].contains(t)) return id;
+        if (card && ((hands[id] || []).some((h) => h.el === card) || (melds[id] || []).some((m) => m.some((h) => h.el === card)))) return id;
+      }
+      return null;
+    };
+    function show(id, x, y) {
+      const chk = ONLINE ? null : checkKind(id), t = tot(id);   // kartu lawan online tidak diketahui klien, jadi check hanya di mode komputer
+      box = document.createElement("div");
+      box.className = "pinfo";
+      const n = document.createElement("b"), p = document.createElement("div");
+      n.textContent = nm(id);
+      p.textContent = `Total: ${t > 0 ? "+" : ""}${t} poin`;
+      box.append(n, p);
+      if (chk) { const c = document.createElement("div"); c.className = "pchk"; c.textContent = chk; box.appendChild(c); }
+      document.body.appendChild(box);
+      const w = box.offsetWidth, h = box.offsetHeight;
+      box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + "px";
+      box.style.top = Math.max(8, y - h - 80) + "px";   // cukup tinggi supaya tidak tertutup jari
+      buzz(8);
+    }
+    stage.addEventListener("pointerdown", (e) => {
+      hide();
+      const id = ownerOf(e.target);
+      if (id) show(id, e.clientX, e.clientY);   // langsung muncul saat disentuh, hilang saat jari dilepas
+    }, true);
+    ["pointerup", "pointercancel"].forEach((ev) => window.addEventListener(ev, hide, true));
+    stage.addEventListener("contextmenu", (e) => { if (ownerOf(e.target)) e.preventDefault(); });
+  })();
   const tt = (m) => toast(m, true);
   // Joker dipakai makan: hanya boleh kalau setelah itu langsung bisa nutup
   async function jokerEat(tb, hd) {
@@ -706,8 +757,8 @@
     if (c.gs.length) layDown(id, c.gs);
     doDiscard(id, c.h);
     clearCheck();
-    showPT(id, closeLabel(G.close), "ok");
-    if (G.close.denda) showPT(G.close.denda.to, `Denda -${G.close.denda.amt}`, "bad");
+    showPT(id, closeLabel(G.close), "ok", true);
+    if (G.close.denda) showPT(G.close.denda.to, `Denda -${G.close.denda.amt}`, "bad", true);
     react("close", { id, victim: G.close.denda ? G.close.denda.to : null });
   }
   // setelah kartu tutup dibuang
@@ -728,7 +779,7 @@
   const inPlay = () => phase === "playing" || phase === "final";
   const selected = () => (hands.me || []).filter((x) => x.el.classList.contains("sel"));
   // multi = 2 kartu atau lebih terpilih (cukup tap satu-satu, tanpa tahan lama); Makan aktif hanya saat itu
-  const updateEat = () => { multi = selected().length > 1; btnEat.disabled = !(((phase === "playing" && G.cur === "me") || (phase === "final" && !G.fin.me)) && multi); };
+  const updateEat = () => { multi = selected().length > 1; btnEat.disabled = hold || !(((phase === "playing" && G.cur === "me") || (phase === "final" && !G.fin.me)) && multi); };
   function clearSel() { (hands.me || []).forEach((x) => x.el.classList.remove("sel")); updateEat(); }
   const myStatus = () => setStatus(G.must ? "Wajib nutup · pilih kartu tutup" : G.drawn ? "Pilih kartu lalu Buang" : "Giliranmu · ambil tumpukan atau makan");
 
@@ -841,6 +892,42 @@
       s -= g.len;
     }
   }
+  // sisa tumpukan: tap tumpukan setelah ronde selesai = buka satu kartu, tersusun rapi di bawah meja seperti kartu di tangan
+  function revLayout() {
+    const n = revEls.length;
+    if (!n) return;
+    const w = discW() * 0.95, h = w * RATIO, T = stockPos();
+    const top0 = T.y + (S.wMe * RATIO * SK) / 2 + 14 + (endNote.classList.contains("hidden") ? 0 : endNote.offsetHeight) + 8;
+    const bottom = geom("me").plate[1] - 26;
+    const maxCap = Math.max(4, Math.floor((S.W - 16 - w) / (w * 0.4)) + 1);
+    const cap = Math.min(maxCap, Math.max(10, Math.ceil(n / 3)));
+    const rows = Math.ceil(n / cap);
+    const gap = rows > 1 ? Math.max(h * 0.22, Math.min(h * 0.4, (bottom - top0 - h) / (rows - 1))) : 0;
+    const st = Math.min(w * 0.4, (S.W - 16 - w) / Math.max(1, cap - 1));
+    revEls.forEach((c, i) => {
+      const row = Math.floor(i / cap), col = i % cap, inRow = Math.min(cap, n - row * cap);
+      place(c.el, S.W / 2 + (col - (inRow - 1) / 2) * st, top0 + h / 2 + row * gap, w);
+      c.el.style.setProperty("--r", "0deg");
+      c.el.style.zIndex = 125 + row * 20 + col;
+    });
+  }
+  function revealStock() {
+    if ((phase !== "ended" && phase !== "final") || ONLINE || !deckArr.length) return;
+    const data = deckArr.pop(), T = stockPos(), el = mkCard(data, discW(), false);
+    el.style.pointerEvents = "none";
+    stage.appendChild(el);
+    revEls.push({ el, data });
+    setPile(deckArr.length);
+    layout();
+    flyFrom(el, { x: T.x, y: T.y, r: 0, w: S.wMe * SK });
+    setTimeout(() => {
+      if (!el.isConnected) return;
+      const f = el.querySelector(".flip");
+      f.classList.remove("down");
+      f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 300, easing: "ease-in-out" });
+    }, 320);
+    buzz(8);
+  }
   function updateHover() {
     const n = peekSet.size, T = stockPos();
     hoverTag.textContent = n + " kartu";
@@ -856,9 +943,9 @@
     endNote.style.top = T.y + (S.wMe * RATIO * SK) / 2 + 14 + "px";
   }
   function showEndNote(t) {
-    endNote.textContent = t || "";
-    endNote.classList.toggle("hidden", !t);
-    if (t) { setStatus(""); placeEndNote(); }
+    endNote.textContent = "";   // teks akhir ronde dimatikan
+    endNote.classList.add("hidden");
+    revLayout();
   }
   // nilai bersih ronde yang baru selesai tampil di plate tiap pemain sampai "Lanjutkan"
   function showRound(row) {
@@ -1055,6 +1142,7 @@
       s.el.style.zIndex = 3 + k;
     });
     placeEndNote();
+    revLayout();
     updateHover();
     if (G.cur && phase === "playing") setBeam(G.cur);
   }
@@ -1083,7 +1171,8 @@
     dotsEl.classList.toggle("hidden", !sh);
     [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i < shuffleN));
     const live = (G.dealer === "me" && (phase === "shuffle" || (phase === "deal" && pileN > 0))) ||
-      (phase === "playing" && G.cur === "me" && !G.drawn && deckArr.length > 0);
+      (phase === "playing" && G.cur === "me" && !G.drawn && deckArr.length > 0) ||
+      ((phase === "ended" || phase === "final") && !ONLINE && deckArr.length > 0);
     deckEl.classList.toggle("act", live);
     deckEl.style.pointerEvents = live ? "auto" : "none";
     seatIds().forEach((id) => zones[id]?.classList.toggle("on", phase === "deal" && (hands[id] || []).length < PER));
@@ -1114,7 +1203,7 @@
       const p = document.createElement("div");
       p.className = "plate";
       p.dataset.id = id;
-      p.innerHTML = `<span class="a"></span><span class="n"></span><span class="pt">0</span><span class="rs"></span><span class="cnt zero">0</span><span class="st" aria-label="Total 1000 atau lebih">★</span>`;
+      p.innerHTML = `<span class="a"></span><span class="n"></span><span class="pt">0</span><span class="rs"></span><span class="cnt zero">0</span><span class="st" aria-label="Total 1000 atau lebih">★</span><span class="chk"></span>`;
       p.querySelector(".n").textContent = PEOPLE[id].name;
       p.querySelector(".a").textContent = PEOPLE[id].av;
       stage.appendChild(p);
@@ -1271,10 +1360,11 @@
     const far = Math.hypot(px - P0.x, py - P0.y) > 45;
     let best = null, bd = far ? Infinity : zoneR() * 1.15;
     seatIds().forEach((id) => {
-      if ((hands[id] || []).length >= PER) return;
       const g = geom(id), d = Math.hypot(px - g.cx, py - g.cy);
       if (d < bd) { bd = d; best = id; }
     });
+    // meja terdekat sudah penuh: tidak lompat ke pemain lain, kartu balik ke kocokan
+    if (best && (hands[best] || []).length >= PER) return null;
     return best;
   }
 
@@ -1534,6 +1624,12 @@
   // jumlah kartu di tangan setelah makan lalu buang 1
   const eatAfter = (id, run) => hands[id].length - run.used.length + (discData.length - Math.min(...run.sel.map((c) => discData.indexOf(c))) - run.sel.length) - 1;
 
+  // cek murni (tanpa efek samping ke harapan bot): apakah ada kartu meja yang bisa dimakan
+  const botHasEat = (id) => {
+    const hd = hands[id].map((x) => x.data);
+    return discData.some((c) => { const run = findRun([c], hd, !!G.open[id]); const left = run ? eatAfter(id, run) : -1; return !!run && left >= 0 && left <= PER; });
+  };
+
   // ---------- "harapan" bot saat makan ----------
   // ada kartu meja yang bisa dimakan murah (1-2 kartu teratas), tapi kadang bot menunda 2-4 giliran dengan harapan
   // tumpukan makin panjang sehingga sekali makan bisa menyapu rantai kartu meja yang lebih banyak (3+).
@@ -1602,20 +1698,35 @@
   function botWantsClose(id, c, memo) {
     if (c.gim || c.pts >= 100) return true;
     const left = deckArr.length;
-    if (left <= 15) return true;
+    if (left <= 6) return true;   // stok hampir habis: tidak berani menunda
     if (seatIds().some((o) => o !== id && (hands[o] || []).length <= 3)) return true;
     if (memo.v !== undefined) return memo.v;
     if (botGreed[id] === undefined) botGreed[id] = 0.35 + Math.random() * 0.6;
-    const hope = Math.min(0.65, Math.min(1, (left - 15) / 30) * botGreed[id]) * Math.pow(0.5, botWaited[id] || 0);
+    // kalau nutup ini sekaligus kena denda ke lawan, rasanya sayang dilepas: harapan menunggu separuhnya
+    const hope = Math.min(0.85, Math.min(1, (left - 6) / 10) * (0.55 + botGreed[id] * 0.6)) * Math.pow(0.7, botWaited[id] || 0) * (c.denda ? 0.5 : 1);
     memo.v = Math.random() >= hope;
     if (!memo.v) botWaited[id] = (botWaited[id] || 0) + 1;
     return memo.v;
   }
 
+  // seri di tangan baru diturunkan sebelum makan/turun kalau: (1) mau makan tris (tris butuh seri sudah turun dulu),
+  // atau (2) genting (stok hampir habis / lawan hampir habis kartu). Selain itu disimpan, siapa tahu jadi gim (250).
+  function botShouldOpen(id, hd, sr) {
+    if (deckArr.length <= 6 || seatIds().some((o) => o !== id && (hands[o] || []).length <= 3)) return true;
+    const rest = hd.filter((c) => !sr.includes(c));
+    return discData.some((c) => { const r = findRun([c], rest, true); return !!r && r.kind === "tris"; });
+  }
+
   function botTurn(id) {
     if (bubbles[id]?.classList.contains("think")) clearBubble(id);   // hanya 💭 yang dihapus, emoji dibiarkan sampai habis sendiri
     const ep = epoch, live = () => ep === epoch && phase === "playing" && G.cur === id;
-    const lay = () => { const sr = findHandSeri(hands[id].map((x) => x.data)); if (sr && hands[id].length > sr.length) { layDown(id, [{ kind: "seri", cards: sr }]); return true; } return false; };
+    const lay = () => {
+      const hd0 = hands[id].map((x) => x.data), sr = findHandSeri(hd0);
+      if (!sr || hands[id].length <= sr.length) return false;
+      if (!G.eaten[id] && !G.open[id] && !botShouldOpen(id, hd0, sr)) return false;   // belum makan/turun: simpan seri demi peluang gim
+      layDown(id, [{ kind: "seri", cards: sr }]);
+      return true;
+    };
     const memo = {};   // keputusan nutup/menunda dibuat sekali per giliran
     const step2 = () => {
       if (!live()) return;
@@ -1636,7 +1747,10 @@
       }, (run ? 1800 : 900) + Math.random() * 500);
     };
     const win = botWin(id);
-    if (win) {
+    // makan lalu langsung nutup (win.score = nilai penutup, sudah dobel kalau denda) juga bisa ditunda kalau nilainya masih kecil
+    // nilai yang dinilai = nilai kartu tutupnya saja (win.score sudah dobel kalau denda, itu yang bikin dulu selalu langsung nutup)
+    const winDenda = !!win && Math.min(...win.run.sel.map((c) => discData.indexOf(c))) === discData.length - 1 && !!discBy[discData.length - 1];
+    if (win && botWantsClose(id, { pts: closeVal(win.h), denda: winDenda }, memo)) {
       doEat(id, win.run);
       return setTimeout(() => {
         const h = live() && hands[id].find((x) => x.data === win.h);
@@ -1873,7 +1987,7 @@
     saveScore();
     refreshPts();
     showRound(row);
-    showEndNote(WAIT_TEXT);
+    showEndNote(WAIT_TEXT + (deckArr.length ? " · tap tumpukan untuk lihat sisa kartu" : ""));
     if (!lastVoid) {
       const o = ids.slice().sort((a, b) => row[b] - row[a]);
       react("end", { winner: row[o[0]] > 0 ? o[0] : null, loser: row[o[o.length - 1]] < 0 ? o[o.length - 1] : null, k: lastK, crossed });
@@ -2117,6 +2231,7 @@
       if (ep !== epoch) { endHold(); return; }
       if (--n > 0) { btnEnd.textContent = n; return; }
       endHold();
+      clearSel();   // giliran selesai: kartu yang tadi diangkat turun lagi ke tangan
       if (ONLINE) {
         // kartu "diadopsi" jadi buangan supaya tidak ada lompatan saat server mengonfirmasi
         discData.push(h.data); discBy.push("me"); discEls.push({ el: h.el });
@@ -2245,6 +2360,7 @@
     epoch++;
     endHold();
     clearSave();
+    revEls = [];
     if (SC.wait) { SC.wait = null; saveScore(); }
     cancelDrag();
     closeSheet();
@@ -2399,7 +2515,7 @@
   };
   function thinkMs(id) {
     if (!thinkOn) return 900 + Math.random() * 500;
-    const hard = !!(botWin(id) || botEat(id) || findHandSeri(hands[id].map((x) => x.data)) || deckArr.length <= 6);
+    const hard = !!(botWin(id) || botHasEat(id) || findHandSeri(hands[id].map((x) => x.data)) || deckArr.length <= 6);
     if (Math.random() < (hard ? 0.7 : 0.22)) return 2000 + Math.random() * 3000;
     return 900 + Math.random() * 500;
   }
@@ -2408,6 +2524,7 @@
   deckEl.addEventListener("pointerdown", (e) => {
     if (phase === "shuffle" && G.dealer === "me") { e.preventDefault(); shuffleTap(); }
     else if (phase === "deal" && pileN > 0) startDrag(e);
+    else if (phase === "ended" || phase === "final") { e.preventDefault(); revealStock(); }
     else if (phase === "playing" && G.cur === "me" && !G.drawn && deckArr.length) {
       e.preventDefault();
       if (ONLINE) return srv("remiDraw", {});
@@ -2426,7 +2543,7 @@
   let noClick = false;
   stage.addEventListener("pointerdown", (e) => {
     noClick = false;
-    if (!inPlay() || hold) return;
+    if (!inPlay()) return;
     const el = e.target.closest(".pc.mine");
     const h = el && hands.me.find((x) => x.el === el);
     if (!h) return;
@@ -2450,7 +2567,7 @@
       if (!moved) return;
       noClick = true;
       const px = from0.x + ev.clientX - sx, py = from0.y + ev.clientY - sy + lift0;
-      if (py < throwY()) { if (multi) return snapBack(h, px, py, r); return dropToTable(h, px, py, r); }
+      if (py < throwY()) { if (multi || hold) return snapBack(h, px, py, r); return dropToTable(h, px, py, r); }
       const old = snapMe();
       old.set(h, { x: px, y: py, r });
       el.style.transition = "none"; el.style.transform = "";
@@ -2466,7 +2583,11 @@
   stage.addEventListener("click", (e) => {
     if (noClick) { noClick = false; return; }
     if (e.target.closest("#deck")) return;
-    if (hold) return;
+    if (hold) {   // saat hitungan batal berjalan: kartu di tangan tetap bisa diangkat (supaya tidak terasa lag), tapi tidak bisa dibuang
+      const m = e.target.closest(".pc.mine");
+      if (m && phase === "playing") { m.classList.toggle("sel"); updateEat(); }
+      return;
+    }
     const dc = e.target.closest(".pc");
     if (dc && discEls.some((s) => s.el === dc)) {
       if (peekSet.has(dc)) { peekSet.delete(dc); dc.classList.remove("glow"); }
@@ -2518,6 +2639,7 @@
     if (phase === "final") {
       if (G.fin.me) return;
       btnEnd.disabled = true;
+      clearPT();   // keterangan nutup/denda baru hilang setelah pemain menekan Selesai
       clearSel(); clearPeek();
       return finalAuto("me");
     }
@@ -2553,6 +2675,14 @@
     stage.classList.toggle("names", on);
     btnPlayers.classList.toggle("hold", on);
     if (on) refreshPts();
+    // keterangan check (kalau ada) muncul di bawah plate selama tombol ditahan; kartu lawan online tidak diketahui klien
+    seatIds().forEach((id) => {
+      const c = plates[id]?.querySelector(".chk");
+      if (!c) return;
+      const t = on && (!ONLINE || id === "me") ? checkKind(id) : null;
+      c.textContent = t || "";
+      c.classList.toggle("on", !!t);
+    });
     seatIds().forEach(placePlate);
   }
   btnPlayers.addEventListener("pointerdown", (e) => { e.preventDefault(); btnPlayers.setPointerCapture?.(e.pointerId); showNames(true); });
@@ -2890,8 +3020,8 @@
         else if (a.type === "lay" && seat && seat !== "me" && play) toast(`${nm(seat)} menurunkan kartu`);
         else if (a.type === "stuck") toast("Semua kartu Joker · masuk tahap akhir");
         else if (a.type === "close" && G.close) {
-          showPT(G.close.by, closeLabel(G.close), "ok");
-          if (G.close.denda) showPT(G.close.denda.to, `Denda -${G.close.denda.amt}`, "bad");
+          showPT(G.close.by, closeLabel(G.close), "ok", true);
+          if (G.close.denda) showPT(G.close.denda.to, `Denda -${G.close.denda.amt}`, "bad", true);
         }
       }
 
