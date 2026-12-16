@@ -218,6 +218,9 @@
   .pinfo .pchk { color: var(--magenta); font-weight: 700; }
   .fab-tip { position: fixed; z-index: 300; padding: 8px 14px; border-radius: 10px; background: #12153a; border: 1px solid var(--cyan); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px rgba(25,242,255,.3); animation: fabTipIn .15s ease-out; }
   @keyframes fabTipIn { from { opacity: 0; transform: translateY(4px); } }
+  .eatcd { position: absolute; transform: translate(-50%, -50%); z-index: 180; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 16px; border-radius: 16px; background: rgba(12,15,40,.95); border: 2px solid var(--magenta); color: var(--text); cursor: pointer; touch-action: manipulation; box-shadow: 0 0 18px rgba(255,60,200,.5); animation: ckbIn .2s ease-out; }
+  .eatcd b { font-family: var(--font-head); font-size: 24px; font-weight: 900; line-height: 1; color: var(--magenta); }
+  .eatcd span { font-family: var(--font-head); font-size: 11px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; }
   .fab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 </style>
 </head>
@@ -865,8 +868,9 @@
     if (POS[id] === "right") x = S.W - 8 - w / 2 - (n - 1 - ci) * st;
     return { x, y };
   }
-  function discSlot(k) {
-    const a0 = S.W * 0.24, b0 = S.H * 0.14, step = discW() * 0.36, D = Math.PI / 180;
+  // first = pemain yang membuang kartu pertama (kalau belum tercatat di discBy); kartu pertama mendarat di sisi mejanya
+  function discSlot(k, first) {
+    const a0 = S.W * 0.24, b0 = S.H * 0.14, step = discW() * 0.45, D = Math.PI / 180;
     const path = (f) => {
       const a = a0 * f, b = b0 * f, rx = a * 0.8, ry = b * 0.48, hx = a - rx, hy = b - ry;
       const arc = (D * 90) * Math.sqrt((rx * rx + ry * ry) / 2);
@@ -890,13 +894,16 @@
       ];
       return { seg, P: seg.reduce((q, g) => q + g.len, 0) };
     };
-    const P0 = path(1).P, lap = Math.floor((k * step) / P0), f = 1 - 0.14 * lap;
+    const p1 = path(1), P0 = p1.P, lap = Math.floor((k * step) / P0), f = 1 - 0.14 * lap;
+    const L = p1.seg.map((g) => g.len), cum = (n) => L.slice(0, n).reduce((x, y) => x + y, 0);
+    const vs = POS[(k === 0 ? first : null) || discBy[0]] || "top";   // kursi di layar
+    const off = vs === "right" ? cum(2) + L[2] / 2 : vs === "me" ? cum(4) + L[4] / 2 : vs === "left" ? cum(6) + L[6] / 2 : 0;
     const { seg, P } = path(f);
-    let s = (((k * step - lap * P0) / P0) * P) % P;
+    let s = (((((off - (k * step - lap * P0)) / P0) % 1) + 1) % 1) * P;   // berlawanan jarum jam: searah urutan giliran, ke kanan dari sisi pembuang
     for (const g of seg) {
       if (s <= g.len || g === seg[seg.length - 1]) {
         const [x, y, rot] = g.at(g.len ? Math.min(1, s / g.len) : 0);
-        return { x: S.W / 2 + x, y: S.H * 0.46 + y, rot };
+        return { x: S.W / 2 + x, y: S.H * 0.46 + y, rot: rot + 180 };   // +180: kartu menghadap searah jalur, jadi angka di pojok kartu lama tetap kelihatan
       }
       s -= g.len;
     }
@@ -1151,6 +1158,7 @@
       s.el.style.zIndex = 3 + k;
     });
     placeEndNote();
+    if (eatCd) showEatCd(+eatCd.firstChild.textContent);
     revLayout();
     updateHover();
     if (G.cur && phase === "playing") setBeam(G.cur);
@@ -1660,7 +1668,7 @@
     }
     if (!runs.length) { delete botHope[id]; return null; }
     const quick = runs[0], deep = runs[runs.length - 1], chain = (r) => discData.length - r.i;
-    const danger = deckArr.length <= 15 || seatIds().some((o) => o !== id && (hands[o] || []).length <= 3);
+    const danger = deckArr.length <= 10 || seatIds().some((o) => o !== id && (hands[o] || []).length <= 3);
     const cur = botHope[id];
     if (cur) {
       cur.n++;
@@ -1668,8 +1676,8 @@
       delete botHope[id];
       return chain(deep) >= 3 ? deep.run : quick.run;                    // panen rantai terpanjang
     }
-    if (!danger && chain(quick) <= 2 && discData.length >= 2 && Math.random() < Math.min(0.6, greedOf(id) * 0.7)) {
-      botHope[id] = { card: discData[quick.i], n: 0, max: 2 + Math.floor(Math.random() * 3) };
+    if (!danger && chain(quick) <= 2 && discData.length >= 2 && Math.random() < Math.min(0.8, greedOf(id) * 0.9)) {
+      botHope[id] = { card: discData[quick.i], n: 0, max: 3 + Math.floor(Math.random() * 4) };
       return null;
     }
     return quick.run;
@@ -1704,17 +1712,37 @@
   // dapat kartu tutup lebih besar. Makin banyak stok & makin serakah wataknya, makin berani. Tiap kali menunda,
   // bot makin gugup (peluang menunda turun separuh). Lawan hampir habis kartu / stok menipis / kartu tutup besar: langsung nutup.
   let botGreed = {}, botWaited = {};
+  // kartu yang belum terlihat bot (tangan lawan + tumpukan): dipakai menaksir nilai kartu tutup berikutnya
+  function unseenInfo(id) {
+    const seen = new Set();
+    let jk = 0;
+    const see = (c) => { if (c.r === "JK") jk++; else seen.add(c.r + c.s); };
+    (hands[id] || []).forEach((x) => see(x.data));
+    Object.values(melds).forEach((ms) => ms.forEach((m) => m.forEach((x) => see(x.data))));
+    discData.forEach(see);
+    let n = 0, sum = 0;
+    SUITS.forEach((su) => RANKS.forEach((r) => { if (seen.has(r + su.s)) return; n++; sum += closeVal({ r }); }));
+    const j = Math.max(0, 3 - jk);
+    n += j; sum += j * 500;
+    return { n, ev: n ? sum / n : 0 };
+  }
+  // harapan nutup: bandingkan nilai nutup sekarang (denda dihitung dobel) dengan taksiran nilai kalau menunggu
+  // (rata-rata kartu yang belum terlihat, dikurangi risiko lawan menutup duluan). Menunda = buang kartu tutup sekarang,
+  // lalu giliran berikutnya kartu apa pun yang diambil jadi kartu tutup.
   function botWantsClose(id, c, memo) {
-    if (c.gim || c.pts >= 100) return true;
-    const left = deckArr.length;
-    if (left <= 6) return true;   // stok hampir habis: tidak berani menunda
-    if (seatIds().some((o) => o !== id && (hands[o] || []).length <= 3)) return true;
+    if (c.gim || c.pts >= 150) return true;
+    const left = deckArr.length, opps = seatIds().filter((o) => o !== id);
+    if (left <= 5) return true;   // stok hampir habis: tidak berani menunda
+    if (opps.some((o) => (hands[o] || []).length <= 3)) return true;
     if (memo.v !== undefined) return memo.v;
+    if (opps.some((o) => checkKind(o))) return (memo.v = true);   // lawan punya peluang nutup: jangan umpan kartu tutup
     if (botGreed[id] === undefined) botGreed[id] = 0.35 + Math.random() * 0.6;
-    // kalau nutup ini sekaligus kena denda ke lawan, rasanya sayang dilepas: harapan menunggu separuhnya
-    const hope = Math.min(0.85, Math.min(1, (left - 6) / 10) * (0.55 + botGreed[id] * 0.6)) * Math.pow(0.7, botWaited[id] || 0) * (c.denda ? 0.5 : 1);
+    const w = botWaited[id] || 0, open = opps.filter((o) => (melds[o] || []).length).length;
+    const risk = Math.min(0.55, 0.08 + 0.07 * open + 0.06 * w + (opps.some((o) => (hands[o] || []).length <= 5) ? 0.1 : 0) + (left < 12 ? (12 - left) * 0.02 : 0));
+    const now = c.pts * (c.denda ? 2 : 1), later = unseenInfo(id).ev * (1 - risk);
+    const hope = later > now ? Math.min(0.92, 0.5 + botGreed[id] * 0.45) : Math.max(0, later / now - 0.7) * botGreed[id];
     memo.v = Math.random() >= hope;
-    if (!memo.v) botWaited[id] = (botWaited[id] || 0) + 1;
+    if (!memo.v) botWaited[id] = w + 1;
     return memo.v;
   }
 
@@ -1801,7 +1829,7 @@
       f.classList.remove("down");
       f.animate([{ transform: "perspective(700px) rotateY(180deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 260 });
     }
-    const k = discEls.length, slot = discSlot(k);
+    const k = discEls.length, slot = discSlot(k, id);
     discData.push(h.data);
     discBy.push(id);
     discEls.push({ el: h.el });
@@ -2253,9 +2281,26 @@
   // ---------- tahan 3 detik sebelum kartu benar-benar dibuang (bisa dibatalkan) ----------
   const HOLD_S = 3;       // batal buang
   const HOLD_EAT_S = 5;   // batal makan
+  // hitungan batal makan tampil di tumpukan tengah meja, tap = batal
+  let eatCd = null;
+  function showEatCd(n) {
+    if (!eatCd) {
+      eatCd = document.createElement("div");
+      eatCd.className = "eatcd";
+      eatCd.innerHTML = "<b></b><span>Batalkan?</span>";
+      eatCd.onclick = (e) => { e.stopPropagation(); undoHold(); };
+      stage.appendChild(eatCd);
+    }
+    const T = stockPos();
+    eatCd.style.left = T.x + "px";
+    eatCd.style.top = T.y + "px";
+    eatCd.firstChild.textContent = n;
+  }
+  const hideEatCd = () => { eatCd?.remove(); eatCd = null; };
   function endHold() {
     const H = hold;
     if (!H) return null;
+    hideEatCd();
     clearInterval(H.iv);
     hold = null;
     btnEnd.classList.remove("cd");
@@ -2269,7 +2314,7 @@
     hands.me.forEach((x, i) => { x.idx = i; });
     clearSel();
     h.el.classList.remove("mine", "sel");
-    const k = discEls.length, slot = discSlot(k);
+    const k = discEls.length, slot = discSlot(k, "me");
     h.el.style.zIndex = 3 + k;
     moveTo(h.el, slot.x, slot.y, discW(), slot.rot);
     relayoutMe(old);
@@ -2322,14 +2367,13 @@
     const ep = epoch, icon = btnEnd.innerHTML;
     let n = HOLD_EAT_S;
     hold = { eatDone: true, snap: sn, icon, iv: null };
-    btnEnd.classList.add("cd");
-    btnEnd.innerHTML = n;
-    btnEnd.disabled = false;
+    btnEnd.disabled = true;   // tombol Buang menunggu hitungan makan selesai
     btnEat.disabled = true;
+    showEatCd(n);
     updateUI();
     hold.iv = setInterval(() => {
       if (ep !== epoch) { endHold(); return; }
-      if (--n > 0) { btnEnd.textContent = n; return; }
+      if (--n > 0) { showEatCd(n); return; }
       endHold();
       btnEnd.disabled = false;
       updateUI();
@@ -2375,13 +2419,12 @@
     const ep = epoch, icon = btnEnd.innerHTML, wasDisabled = btnEnd.disabled;
     let n = HOLD_EAT_S;
     hold = { eat: true, icon, wasDisabled, iv: null };
-    btnEnd.classList.add("cd");
-    btnEnd.innerHTML = n;
-    btnEnd.disabled = false;
+    btnEnd.disabled = true;
     btnEat.disabled = true;
+    showEatCd(n);
     hold.iv = setInterval(() => {
       if (ep !== epoch) { endHold(); return; }
-      if (--n > 0) { btnEnd.textContent = n; return; }
+      if (--n > 0) { showEatCd(n); return; }
       endHold();
       btnEnd.disabled = wasDisabled;
       commit();
@@ -2688,7 +2731,7 @@
   });
 
   btnEnd.onclick = () => {
-    if (hold) return undoHold();
+    if (hold) return hold.h ? undoHold() : null;
     if (ONLINE && room && room.state && broken(room.state) && room.state.phase !== "ended") { if (room.players.length < 3) return hooks.short(true); return srv("remiStart", {}); }
     if (phase === "final") {
       if (G.fin.me) return;
