@@ -176,6 +176,7 @@
   .sbtn { padding: 13px; border-radius: 99px; border: 1px solid var(--line); background: rgba(16,19,42,.9); color: var(--text); font-family: var(--font-head); font-size: 13px; font-weight: 900; letter-spacing: 1px; cursor: pointer; }
   .sbtn.main { border: none; color: #04050c; background: linear-gradient(135deg, var(--cyan), var(--violet) 60%, var(--magenta)); }
   .sbtn.ghost { color: var(--muted); font-weight: 700; font-size: 12px; }
+  .sbtn:disabled { opacity: .35; cursor: not-allowed; }
   .sbtn.arm { color: var(--danger); border-color: var(--danger); }
 
   /* tombol mode berpikir bot */
@@ -312,6 +313,14 @@
     right: { name: "Ria",  av: "👑" },
   };
   const SAVE_KEY = "remi_cpu_save_v1";
+  // posisi duduk: POS[id pemain] = kursi di layar. Pemain, kartu, nilai, giliran tetap per orang; tukar meja hanya mengubah kursi.
+  const SEAT_KEY = "remi_cpu_pos_v1_n" + NP;   // dipisah per mode 3 / 4 pemain
+  const SLOTS = () => (NP === 3 ? ["me", "right", "left"] : ["me", "right", "top", "left"]);
+  let POS = { me: "me", left: "left", top: "top", right: "right" };
+  if (!ONLINE) try {
+    const sp = JSON.parse(localStorage.getItem(SEAT_KEY) || "null"), sl = SLOTS();
+    if (sp && sl.every((k) => sl.includes(sp[k])) && new Set(sl.map((k) => sp[k])).size === sl.length) sl.forEach((k) => (POS[k] = sp[k]));
+  } catch (e) {}
   const SCORE_KEY = "remi_cpu_score_v1_n" + NP;   // nilai berlanjut, dipisah per mode 3 / 4 pemain
   const JOKER_PENALTY = 50;   // Joker yang tidak masuk kelompok: -50 per Joker (menggantikan nilai kartunya)
   const GOAL = 1000;   // total >= 1000: pemain diberi bintang emas di plate (penanda saja, bukan akhir game)
@@ -392,7 +401,7 @@
   const setStatus = () => {}; // teks status dimatikan (hemat UI)
   const buzz = (ms) => navigator.vibrate?.(ms);
   const nm = (id) => PEOPLE[id].name;
-  const seatIds = () => (NP === 3 ? ["me", "right", "left"] : ["me", "right", "top", "left"]);
+  const seatIds = () => SLOTS().map((v) => SLOTS().find((k) => POS[k] === v));
   const nextOf = (id) => { const a = seatIds(); return a[(a.indexOf(id) + 1) % a.length]; };
 
   // ---------- seri (berurutan, sebunga) dan tris (nilai sama, beda bunga) ----------
@@ -851,9 +860,9 @@
     const w = meldW(), st = w * 0.3, gap = w * 0.62, g = geom(id);
     let x = 8 + w / 2 + ci * st, y;
     if (id === "me") y = g.plate[1] - mi * gap;
-    else if (id === "top") { x = S.W / 2 + 64 + w / 2 + ci * st; y = g.plate[1] + 8 + mi * gap; }
+    else if (POS[id] === "top") { x = S.W / 2 + 64 + w / 2 + ci * st; y = g.plate[1] + 8 + mi * gap; }
     else y = g.plate[1] + 112 + mi * gap;
-    if (id === "right") x = S.W - 8 - w / 2 - (n - 1 - ci) * st;
+    if (POS[id] === "right") x = S.W - 8 - w / 2 - (n - 1 - ci) * st;
     return { x, y };
   }
   function discSlot(k) {
@@ -977,7 +986,7 @@
     const { W, H, wMe, wOp } = S;
     const off = 24 + wOp * 0.7;
     const opp = { w: wOp, id };
-    switch (id) {
+    switch (POS[id]) {
       case "me":    return { me: true, cx: W / 2, cy: H * 0.87, bottom: H * 0.885, R: wMe * 2.2, ang: 7.5, step: wMe * 0.4, w: wMe, plate: [W / 2, Math.max(H * 0.5, H * 0.885 - (meRows() - 1) * wMe * 0.4 - (wMe * RATIO) / 2 - 26)] };
       case "top":   return { ...opp, cx: W / 2,    cy: Math.max(22, H * 0.04) + off, plate: [W / 2,    Math.max(22, H * 0.04)] };
       case "left":  return { ...opp, cx: W * 0.13, cy: H * 0.30 + off,               plate: [W * 0.13, H * 0.30] };
@@ -1016,7 +1025,7 @@
     if (phase === "final" || phase === "ended") {   // tumpukan habis: kartu sisa lawan dibuka dan dibentangkan (maks 5 per baris)
       const len = (hands[g.id] || []).length, cap = 5, row = Math.floor(i / cap), col = i % cap;
       const st = g.w * 0.5, tw = (Math.min(len, cap) - 1) * st, half = tw / 2 + g.w / 2 + 4;
-      let cx = g.id === "top" ? g.cx - 30 : g.cx;
+      let cx = POS[g.id] === "top" ? g.cx - 30 : g.cx;
       cx = Math.max(half, Math.min(S.W - half, cx));
       return { x: cx - tw / 2 + col * st, y: g.cy + row * g.w * RATIO * 0.5, rot: 0, z: 130 + i };
     }
@@ -2029,6 +2038,48 @@
     return true;
   }
 
+  // tukar meja: hanya bisa setelah ronde selesai. Hanya kursi bot yang diacak; kartu, nilai, dan pengocok tidak berubah.
+  async function swapTable() {
+    if (ONLINE || drag || phase !== "ended") return;   // hanya setelah ronde selesai
+    if (!(await confirmBox("TUKAR MEJA?", "Posisi pemain diacak. Nilai tetap, ronde berikutnya belum dimulai.", "Ya, tukar"))) return;
+    if (phase !== "ended") return;
+    closeSheet();
+    const slots = SLOTS().filter((v) => v !== "me"), who = slots.map((v) => SLOTS().find((k) => POS[k] === v));
+    let perm;
+    do { perm = slots.slice().sort(() => Math.random() - 0.5); } while (perm.every((v, i) => v === slots[i]));
+    who.forEach((id, i) => (POS[id] = perm[i]));
+    try { localStorage.setItem(SEAT_KEY, JSON.stringify(POS)); } catch (e) {}
+    const cards = [...stage.querySelectorAll(":scope > .pc")].map((el) => [el, cardRect(el)]);
+    const pl = Object.entries(plates).map(([id, el]) => [el, parseFloat(el.style.left), parseFloat(el.style.top)]);
+    cards.forEach(([el]) => (el.style.transition = "none"));
+    layout();
+    cards.forEach(([el, o]) => {
+      const n = cardRect(el), dx = o.x - n.x, dy = o.y - n.y;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+      el.animate([
+        { transform: `translate(${dx}px, ${dy}px) rotate(${o.r}deg) scale(${o.w / n.w})` },
+        { transform: `translate(0px, 0px) rotate(${n.r}deg) scale(1)` },
+      ], { duration: 600, easing: "cubic-bezier(.25,.8,.3,1)" });
+    });
+    pl.forEach(([el, ox, oy]) => {
+      const dx = ox - parseFloat(el.style.left), dy = oy - parseFloat(el.style.top);
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+      el.animate([
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))` },
+        { transform: "translate(-50%, -50%)" },
+      ], { duration: 600, easing: "cubic-bezier(.25,.8,.3,1)" });
+    });
+    setTimeout(() => cards.forEach(([el]) => (el.style.transition = "")), 650);
+    // penanda yang menempel di plate ikut pindah
+    stage.querySelectorAll(".ptb, .ckb").forEach((e) => {
+      const g = geom(e.dataset.id), hw = e.offsetWidth / 2 + 6, d = e.classList.contains("ptb") ? 32 : 26;
+      e.style.left = Math.max(hw, Math.min(S.W - hw, g.plate[0])) + "px";
+      e.style.top = g.plate[1] + (e.dataset.id === "me" ? -d : d) + "px";
+    });
+    Object.keys(bubbles).forEach((id) => { if (bubbles[id].classList.contains("think")) bubble(id, "💭", 0, "think"); else clearBubble(id); });
+    toast("Meja ditukar");
+  }
+
   // ---------- sheet nilai ----------
   function renderSheet() {
     const ids = seatIds(), cols = `44px repeat(${ids.length}, 1fr)`;
@@ -2055,6 +2106,7 @@
     shTotal.innerHTML = `<span>Total</span>` + ids.map((id) => totCell(tot(id))).join("");
     const isHost = !ONLINE || (room && room.hostUid === uid), canNext = isHost || SC.dl === "me";
     shAct.innerHTML = (phase === "ended" ? (canNext ? `<button class="sbtn main" data-a="next">Lanjutkan</button>` : `<div class="rnote">Menunggu ${SC.dl ? nm(SC.dl) : "pengocok"} membagi kartu</div>`) : "") +
+      (!ONLINE ? `<button class="sbtn ghost" data-a="swap"${phase === "ended" ? "" : " disabled"}>Tukar meja (nilai tetap)</button>` : "") +
       (SC.r.length && isHost ? `<button class="sbtn ghost" data-a="clear">Hapus semua nilai</button>` : "");
     if (!(phase === "ended" && lastRes)) shScroll.scrollTop = shScroll.scrollHeight;
   }
@@ -2064,8 +2116,10 @@
     const b = e.target.closest("[data-a]");
     if (!b) return;
     const a = b.dataset.a;
+    if (b.disabled) return;
     if (a === "close") closeSheet();
     else if (a === "next") { closeSheet(); if (ONLINE) { if (room && room.players.length < 3) return hooks.short(true); srv("remiStart", {}); } else resetAll(); }
+    else if (a === "swap") swapTable();
     else if (a === "clear") {
       if (ONLINE) { closeSheet(); return hooks.reset(); }   // online: reset harus disetujui semua pemain
       if (!b.classList.contains("arm")) {
@@ -2408,7 +2462,7 @@
     const p = plates[seat];
     if (!p) return;
     clearBubble(seat);
-    const x = parseFloat(p.style.left), y = parseFloat(p.style.top), below = seat === "top";
+    const x = parseFloat(p.style.left), y = parseFloat(p.style.top), below = POS[seat] === "top";
     const el = document.createElement("div");
     el.className = "emo " + cls + (below ? " below" : "");
     el.textContent = text;
